@@ -1,8 +1,18 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+Score Keeper is a Next.js static export backed by Supabase. `main` is for Render Static Sites; `node-server` preserves the former Render Node web service version.
+
+## Render Static Site
+
+- Branch: `main`
+- Build command: `npm ci && npm run build`
+- Publish directory: `out`
+- Build environment: set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from the Supabase project. These public values are embedded in the browser build; Supabase Row Level Security protects user data.
+- Node version: 24
+
+The export includes `/`, `/cards/`, `/domino/`, `/cards/play/`, and `/domino/play/` as real HTML routes. The root route chooses a game after browser sign-in. No Render rewrite is needed for these routes. Create a new Render Static Site from `main` and switch traffic to it only after checking sign-in, direct route refresh, and score writes. The existing Node web service will continue to use its current deployed commit until you change or retire it.
 
 ## Getting Started
 
-First, run the development server:
+Copy `.env.example` to `.env.local`, set the two Supabase values, and run the development server with Node 24:
 
 ```bash
 npm run dev
@@ -14,11 +24,9 @@ pnpm dev
 bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000) with your browser. Run `npm run build` to create the `out` directory locally.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+You can edit the launch page in `src/app/page.tsx`. The page updates during local development.
 
 ## Learn More
 
@@ -29,8 +37,6 @@ To learn more about Next.js, take a look at the following resources:
 
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
 
-## Deploy on Vercel
+## Checks
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Run `npx tsc --noEmit`, `npm run lint`, `npm test`, and `npm run build` before deployment.
