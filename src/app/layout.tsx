@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { Bricolage_Grotesque, Familjen_Grotesk, Spline_Sans_Mono } from 'next/font/google'
+import localFont from 'next/font/local'
 import './globals.css'
 import { ThemeScript } from '@/components/shell/ThemeScript'
 import { AuthGate } from '@/components/shell/AuthGate'
@@ -9,24 +9,27 @@ import { Toaster } from '@/components/ui/Toaster'
 /* Typography roles from REBUILD.md §6.2. */
 
 /** Display: wordmark, victory modal, section titles. Used with restraint. */
-const bricolage = Bricolage_Grotesque({
+const bricolage = localFont({
+  src: './fonts/bricolage-grotesque.ttf',
   variable: '--font-bricolage',
-  subsets: ['latin'],
-  weight: ['700', '800'],
+  weight: '700 800',
+  display: 'swap',
 })
 
 /** Body and UI chrome. */
-const familjen = Familjen_Grotesk({
+const familjen = localFont({
+  src: './fonts/familjen-grotesk.ttf',
   variable: '--font-familjen',
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
+  weight: '400 600',
+  display: 'swap',
 })
 
 /** Every score, total, target and tally — tabular figures give them authority. */
-const splineMono = Spline_Sans_Mono({
+const splineMono = localFont({
+  src: './fonts/spline-sans-mono.ttf',
   variable: '--font-spline-mono',
-  subsets: ['latin'],
-  weight: ['400', '500', '700'],
+  weight: '400 700',
+  display: 'swap',
 })
 
 export const metadata: Metadata = {
@@ -41,6 +44,7 @@ export const metadata: Metadata = {
     title: 'Score Keeper',
   },
   icons: {
+    icon: { url: '/icon.svg', type: 'image/svg+xml', sizes: 'any' },
     apple: '/apple-touch-icon.png',
   },
 }
