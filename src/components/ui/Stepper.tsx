@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { parseWholeNumber } from '@/lib/wholeNumber'
-import { Button } from './Button'
+import { IconButton } from './IconButton'
 
 interface StepperProps {
   label: string
@@ -48,23 +48,21 @@ export function Stepper({
   }
 
   return (
-    <div className="flex items-center justify-between gap-4">
-      <div>
-        <label htmlFor={inputId} className="text-sm text-fg">
+    <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+      <div className="min-w-40 flex-1">
+        <label htmlFor={inputId} className="text-lg font-semibold text-fg">
           {label}
         </label>
-        {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
+        {hint && <p className="text-sm text-muted">{hint}</p>}
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
-        <Button
+        <IconButton
+          icon="minus"
+          label={`Decrease ${label}`}
           onClick={() => onChange(clamp(value - step))}
           disabled={value <= min}
-          aria-label={`Decrease ${label}`}
-          className="w-10 border border-border bg-surface text-fg hover:border-muted"
-        >
-          −
-        </Button>
+        />
 
         <input
           id={inputId}
@@ -79,17 +77,15 @@ export function Stepper({
             if (event.key === 'Enter') commitDraft()
             if (event.key === 'Escape') setDraft(null)
           }}
-          className="numerals w-20 rounded-lg border border-border bg-bg px-3 py-2 text-center text-sm text-fg"
+          className="field numerals w-20 text-center text-2xl font-bold"
         />
 
-        <Button
+        <IconButton
+          icon="plus"
+          label={`Increase ${label}`}
           onClick={() => onChange(clamp(value + step))}
           disabled={max !== undefined && value >= max}
-          aria-label={`Increase ${label}`}
-          className="w-10 border border-border bg-surface text-fg hover:border-muted"
-        >
-          +
-        </Button>
+        />
       </div>
     </div>
   )

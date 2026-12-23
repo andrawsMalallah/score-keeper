@@ -2,17 +2,15 @@
 
 import { useState } from 'react'
 import type { GameConfig } from '@/lib/game/config'
-import {
-  isAllowedRoundScore,
-  leadingSlot,
-  sumTotals,
-  winnerFromRoundScores,
-} from '@/lib/game/scoring'
+import { isAllowedRoundScore, winnerFromRoundScores } from '@/lib/game/scoring'
 import { useDeleteRound, useEditRound, type Round } from '@/hooks/useRounds'
 import type { Match } from '@/hooks/useMatch'
+import { TEAM_STYLES } from '@/lib/teamStyles'
 import { toast } from '@/stores/toasts'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
-import { RoundRow } from './RoundRow'
+import { Modal } from '@/components/ui/Modal'
+import { RoundEditor } from './RoundEditor'
+import { ROUND_COLUMNS, RoundRow } from './RoundRow'
 
 interface ScoreStripProps {
   match: Match
@@ -22,10 +20,7 @@ interface ScoreStripProps {
   team2Name: string
 }
 
-/**
- * The rounds table, rendered as a score strip: a raised surface panel with
- * mono numerals and a ruled centre divider.
- */
+/** The rounds so far; pressing one opens it for editing or deleting. */
 export function ScoreStrip({
   match,
   rounds,
@@ -35,10 +30,11 @@ export function ScoreStrip({
 }: ScoreStripProps) {
   const editRound = useEditRound()
   const deleteRound = useDeleteRound()
+  const [openRound, setOpenRound] = useState<Round | null>(null)
   const [pendingDelete, setPendingDelete] = useState<Round | null>(null)
 
-  const totals = sumTotals(rounds)
-  const leader = leadingSlot(totals, config)
+  const roundNumber = (round: Round | null) =>
+    rounds.findIndex((candidate) => candidate.id === round?.id) + 1
 
   function handleEdit(round: Round, t1Points: number, t2Points: number) {
     const edited = { t1_points: t1Points, t2_points: t2Points }
@@ -68,93 +64,62 @@ export function ScoreStrip({
   }
 
   return (
-    <div className="w-full">
-      {/* The torn top edge of the strip. */}
-      <div
-        aria-hidden="true"
-        className="h-2 bg-surface"
-        style={{
-          maskImage:
-            'radial-gradient(circle at 6px 8px, transparent 5px, black 5px)',
-          maskSize: '12px 12px',
-          maskRepeat: 'repeat-x',
-          WebkitMaskImage:
-            'radial-gradient(circle at 6px 8px, transparent 5px, black 5px)',
-          WebkitMaskSize: '12px 12px',
-          WebkitMaskRepeat: 'repeat-x',
-        }}
-      />
-
-      <div className="bg-surface px-4 pb-3 text-fg shadow-lg sm:px-5">
-        <table className="w-full table-fixed border-collapse">
-          <caption className="sr-only">
-            Rounds for {team1Name} against {team2Name}
-          </caption>
-          <thead>
-            <tr className="border-b border-fg/20">
-              <th scope="col" className="w-8 py-2 text-left text-[11px] font-semibold tracking-wide uppercase opacity-60">
-                #
-              </th>
-              <th scope="col" className="py-2 text-center text-[11px] font-semibold tracking-wide uppercase opacity-60">
-                {team1Name}
-              </th>
-              <th scope="col" className="w-4" aria-hidden="true" />
-              <th scope="col" className="py-2 text-center text-[11px] font-semibold tracking-wide uppercase opacity-60">
-                {team2Name}
-              </th>
-              <th scope="col" className="w-16">
-                <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {rounds.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="py-8 text-center text-sm opacity-60">
-                  No rounds yet. Add the first one below.
-                </td>
-              </tr>
-            ) : (
-              rounds.map((round, index) => (
-                <RoundRow
-                  key={round.id}
-                  round={round}
-                  index={index}
-                  onEdit={(t1, t2) => handleEdit(round, t1, t2)}
-                  onDelete={() => setPendingDelete(round)}
-                />
-              ))
-            )}
-          </tbody>
-
-          {rounds.length > 0 && (
-            <tfoot>
-              <tr className="border-t-2 border-fg/30">
-                <th scope="row" className="py-2 text-left text-[11px] font-semibold tracking-wide uppercase opacity-60">
-                  Total
-                </th>
-                <td
-                  className={`numerals py-2 text-center text-[28px] leading-none ${leader === 'team1' ? 'font-bold' : 'opacity-70'}`}
-                >
-                  {totals.team1}
-                </td>
-                <td aria-hidden="true" />
-                <td
-                  className={`numerals py-2 text-center text-[28px] leading-none ${leader === 'team2' ? 'font-bold' : 'opacity-70'}`}
-                >
-                  {totals.team2}
-                </td>
-                <td />
-              </tr>
-            </tfoot>
-          )}
-        </table>
+    <div className="card px-4 py-1">
+      <div aria-hidden="true" className={`py-2 text-sm font-semibold text-muted ${ROUND_COLUMNS}`}>
+        <span className="text-left">Rnd</span>
+        <span className={`truncate ${TEAM_STYLES.team1.text}`}>{team1Name}</span>
+        <span className={`truncate ${TEAM_STYLES.team2.text}`}>{team2Name}</span>
       </div>
+
+      {rounds.length === 0 ? (
+        <p className="border-t border-border py-10 text-center text-muted">
+          No rounds yet. Add the first one below.
+        </p>
+      ) : (
+        <>
+          <ol className="divide-y divide-border border-t border-border">
+            {rounds.map((round, index) => (
+              <RoundRow
+                key={round.id}
+                round={round}
+                index={index}
+                team1Name={team1Name}
+                team2Name={team2Name}
+                onOpen={() => setOpenRound(round)}
+              />
+            ))}
+          </ol>
+          <p className="border-t border-border py-3 text-center text-sm text-muted">
+            Tap a round to edit or delete it
+          </p>
+        </>
+      )}
+
+      <Modal
+        open={openRound !== null}
+        title={`Round ${roundNumber(openRound) || ''}`}
+        onClose={() => setOpenRound(null)}
+      >
+        {openRound && (
+          <RoundEditor
+            round={openRound}
+            team1Name={team1Name}
+            team2Name={team2Name}
+            allowNegative={config.minRoundScore === null}
+            onSave={(t1, t2) => {
+              if (handleEdit(openRound, t1, t2)) setOpenRound(null)
+            }}
+            onDelete={() => {
+              setPendingDelete(openRound)
+              setOpenRound(null)
+            }}
+          />
+        )}
+      </Modal>
 
       <ConfirmDialog
         open={pendingDelete !== null}
-        title={`Delete round ${(rounds.findIndex((r) => r.id === pendingDelete?.id) + 1) || ''}?`}
+        title={`Delete round ${roundNumber(pendingDelete) || ''}?`}
         body="The totals and rounds-won counts update to match."
         confirmLabel="Delete"
         destructive

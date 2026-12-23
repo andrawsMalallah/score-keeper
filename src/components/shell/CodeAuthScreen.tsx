@@ -7,8 +7,9 @@ import {
   useGenerateCode,
   useSignInWithCode,
 } from '@/hooks/useCodeAuth'
-import { toast } from '@/stores/toasts'
+import { useCopyText } from '@/hooks/useCopyText'
 import { Button } from '@/components/ui/Button'
+import { Logo } from '@/components/ui/Logo'
 
 type Mode = 'choose' | 'generated' | 'enter'
 
@@ -22,7 +23,7 @@ export function CodeAuthScreen() {
   const [mode, setMode] = useState<Mode>('choose')
   const [generatedCode, setGeneratedCode] = useState<string | null>(null)
   const [enteredCode, setEnteredCode] = useState('')
-  const [copied, setCopied] = useState(false)
+  const { copied, copy } = useCopyText()
 
   const generateCode = useGenerateCode()
   const signIn = useSignInWithCode()
@@ -37,28 +38,15 @@ export function CodeAuthScreen() {
     })
   }
 
-  async function handleCopy() {
-    if (!generatedCode) return
-    try {
-      await navigator.clipboard.writeText(generatedCode)
-      setCopied(true)
-    } catch {
-      toast.error('Could not copy. Select and copy the code manually.')
-    }
-  }
-
-  function handleSignIn() {
-    signIn.mutate(enteredCode)
-  }
-
   return (
-    <div className="flex min-h-full flex-1 items-center justify-center p-4">
-      <div className="w-full max-w-sm space-y-6 text-center">
+    <main className="page-enter flex flex-1 items-center justify-center p-5">
+      <div className="w-full max-w-sm space-y-8 text-center">
         <div>
-          <h1 className="font-display text-2xl font-bold text-fg">
+          <Logo className="mx-auto size-28 text-fg" />
+          <h1 className="mt-3 font-display text-5xl font-extrabold text-fg">
             Score Keeper
           </h1>
-          <p className="mt-1 text-sm text-muted">
+          <p className="mt-1 text-muted">
             Keep score for cards and domino matches between two teams.
           </p>
         </div>
@@ -67,7 +55,7 @@ export function CodeAuthScreen() {
           <div className="space-y-3">
             <Button
               variant="primary"
-              className="w-full"
+              className="min-h-14 w-full text-lg"
               disabled={generateCode.isPending}
               onClick={handleGenerate}
             >
@@ -75,7 +63,7 @@ export function CodeAuthScreen() {
             </Button>
             <Button
               variant="secondary"
-              className="w-full"
+              className="min-h-14 w-full text-lg"
               onClick={() => setMode('enter')}
             >
               Enter your code
@@ -84,16 +72,16 @@ export function CodeAuthScreen() {
         )}
 
         {mode === 'generated' && generatedCode && (
-          <div className="space-y-4 rounded-xl border border-border bg-surface p-5">
-            <p className="numerals text-4xl font-bold tracking-[0.2em] text-fg">
+          <div className="card space-y-4 p-5">
+            <p className="numerals text-6xl font-extrabold tracking-[0.15em] text-fg">
               {generatedCode}
             </p>
 
-            <Button variant="secondary" className="w-full" onClick={handleCopy}>
+            <Button variant="secondary" className="w-full" onClick={() => copy(generatedCode)}>
               {copied ? 'Copied' : 'Copy code'}
             </Button>
 
-            <p className="text-sm text-muted">
+            <p className="text-muted">
               This code is your account — use it to sign in from any device.
             </p>
 
@@ -108,7 +96,7 @@ export function CodeAuthScreen() {
             className="space-y-3"
             onSubmit={(event) => {
               event.preventDefault()
-              handleSignIn()
+              signIn.mutate(enteredCode)
             }}
           >
             <label className="block text-left">
@@ -121,7 +109,7 @@ export function CodeAuthScreen() {
                 }
                 maxLength={CODE_LENGTH}
                 placeholder="7F3K9Q"
-                className="numerals w-full rounded-lg border border-border bg-bg px-3 py-3 text-center text-2xl tracking-[0.2em] text-fg focus:border-accent"
+                className="field numerals h-20 w-full text-center text-4xl font-bold tracking-[0.2em]"
               />
             </label>
 
@@ -144,6 +132,6 @@ export function CodeAuthScreen() {
           </form>
         )}
       </div>
-    </div>
+    </main>
   )
 }

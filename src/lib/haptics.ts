@@ -11,7 +11,7 @@ const PATTERNS = {
   selection: 12,
   /** A round landed on the strip. */
   roundAdded: 20,
-  /** Sub rolled over into a main, or a domino target was reached. */
+  /** A domino target was reached. */
   milestone: [30, 50, 30],
   /** Match won — the one long celebratory pattern. */
   victory: [100, 50, 100, 50, 200],

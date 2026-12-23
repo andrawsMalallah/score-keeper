@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
 import type { Database, GameType } from '@/lib/supabase/types'
 import { toast } from '@/stores/toasts'
+import { leaderboardKey } from './useLeaderboard'
 
 export type Team = Database['public']['Tables']['teams']['Row']
 
@@ -41,6 +42,30 @@ export function isDuplicateName(
   return (teams ?? []).some(
     (team) => team.id !== ignoreId && team.name.toLowerCase() === candidate,
   )
+}
+
+/** A team's name for display; a dash while loading or once it is gone. */
+export function teamNameById(
+  teams: Team[] | undefined,
+  id: string | undefined,
+): string {
+  return teams?.find((team) => team.id === id)?.name ?? '—'
+}
+
+export const TEAM_NAME_MAX_LENGTH = 40
+
+export function duplicateNameMessage(name: string, game: GameType): string {
+  return `"${name}" already exists in ${game}.`
+}
+
+/** Why a new team cannot be added under this name, or null when it can. */
+export function newTeamError(
+  teams: Team[] | undefined,
+  name: string,
+  game: GameType,
+): string | null {
+  if (!name) return 'Enter a team name.'
+  return isDuplicateName(teams, name) ? duplicateNameMessage(name, game) : null
 }
 
 /**
@@ -101,7 +126,7 @@ export function useAddTeam(game: GameType) {
       )
       // A new team needs a leaderboard row (0 stars/points/rounds) immediately,
       // not just once it has played a match.
-      queryClient.invalidateQueries({ queryKey: ['leaderboard', game] })
+      queryClient.invalidateQueries({ queryKey: leaderboardKey(game) })
     },
   })
 }
@@ -138,11 +163,9 @@ export function useRenameTeam(game: GameType) {
       toast.error(`Could not rename the team. ${error.message}`)
     },
 
-    // A rename cascades to tallies, history and the leaderboard by id, so those
-    // caches are stale even though the teams list is already correct.
+    // The leaderboard carries team names; everything else looks them up by id.
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['leaderboard', game] })
-      queryClient.invalidateQueries({ queryKey: ['matches', game] })
+      queryClient.invalidateQueries({ queryKey: leaderboardKey(game) })
     },
   })
 }
@@ -176,8 +199,7 @@ export function useDeleteTeam(game: GameType) {
     },
 
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['leaderboard', game] })
-      queryClient.invalidateQueries({ queryKey: ['matches', game] })
+      queryClient.invalidateQueries({ queryKey: leaderboardKey(game) })
     },
   })
 }

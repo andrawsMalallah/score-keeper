@@ -1,6 +1,5 @@
 import { notFound } from 'next/navigation'
 import { isGameType } from '@/lib/game/config'
-import { TopBar } from '@/components/shell/TopBar'
 
 /**
  * The shared shell for both games. Cards and domino differ only by the config
@@ -21,14 +20,7 @@ export default async function GameLayout({
   // a real game is a 404 rather than a crash deeper in the tree.
   if (!isGameType(game)) notFound()
 
-  return (
-    <>
-      <TopBar activeGame={game} />
-      <main className="mx-auto w-full max-w-3xl flex-1 px-3 py-4 sm:px-4 sm:py-6">
-        {children}
-      </main>
-    </>
-  )
+  return <>{children}</>
 }
 
 /** Both games are known ahead of time, so they can be prerendered. */

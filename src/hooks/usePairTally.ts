@@ -2,18 +2,20 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
-import type { Database, GameType } from '@/lib/supabase/types'
+import type { GameType, PairTally } from '@/lib/supabase/types'
 import { normalizePair } from '@/lib/game/tallies'
 import { toast } from '@/stores/toasts'
+import { leaderboardKey } from './useLeaderboard'
 import { usePagedRows } from './usePagedRows'
 
-export type PairTally = Database['public']['Tables']['pair_tallies']['Row']
+/** Prefix of every single-pair query. */
+export const anyPairTallyKey = ['pair-tally'] as const
 
 export const pairTallyKey = (
   game: GameType,
   team1Id: string | undefined,
   team2Id: string | undefined,
-) => ['pair-tally', game, team1Id, team2Id] as const
+) => [...anyPairTallyKey, game, team1Id, team2Id] as const
 
 export const allPairTalliesKey = (game: GameType) =>
   ['pair-tallies', game] as const
@@ -115,7 +117,7 @@ export function useResetPairTally(
     },
 
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['leaderboard', game] })
+      queryClient.invalidateQueries({ queryKey: leaderboardKey(game) })
       queryClient.invalidateQueries({ queryKey: allPairTalliesKey(game) })
     },
   })

@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import type { GameType } from '@/lib/supabase/types'
 import { readTally } from '@/lib/game/tallies'
+import { TEAM_STYLES } from '@/lib/teamStyles'
 import { usePairTally, useResetPairTally } from '@/hooks/usePairTally'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
@@ -33,19 +34,14 @@ export function PairTallyRail({
 
   if (isPending) return null
 
-  const team1Scores = tally
-    ? readTally(tally, team1Id)
-    : { stars: 0, points: 0 }
-  const team2Scores = tally
-    ? readTally(tally, team2Id)
-    : { stars: 0, points: 0 }
+  const row = tally ?? null
+  const team1Scores = readTally(row, team1Id)
+  const team2Scores = readTally(row, team2Id)
 
   return (
-    <div className="rounded-xl border border-border bg-surface p-4">
+    <div className="rounded-2xl border border-border p-4">
       <div className="flex items-center justify-between">
-        <h2 className="font-display text-sm font-bold tracking-wide text-muted uppercase">
-          Overall score
-        </h2>
+        <h3 className="font-display text-xl font-bold text-fg">Overall score</h3>
         <Button variant="ghost" onClick={() => setConfirmReset(true)}>
           Reset
         </Button>
@@ -54,12 +50,12 @@ export function PairTallyRail({
       <div className="mt-3 grid grid-cols-2 divide-x divide-border">
         <TallyColumn
           name={team1Name}
-          accentClass="text-team1"
+          accentClass={TEAM_STYLES.team1.text}
           scores={team1Scores}
         />
         <TallyColumn
           name={team2Name}
-          accentClass="text-team2"
+          accentClass={TEAM_STYLES.team2.text}
           scores={team2Scores}
         />
       </div>
@@ -91,7 +87,7 @@ function TallyColumn({
 }) {
   return (
     <div className="px-3 text-center first:pl-0 last:pr-0">
-      <p className={`truncate text-sm font-semibold ${accentClass}`}>{name}</p>
+      <p className={`truncate font-bold ${accentClass}`}>{name}</p>
       <div className="mt-2 flex items-baseline justify-center gap-4">
         <Stat label="Stars" value={scores.stars} size="lg" />
         <Stat label="Points" value={scores.points} size="sm" />
@@ -116,7 +112,7 @@ function Stat({
       >
         {value}
       </p>
-      <p className="mt-1 text-[10px] tracking-wide text-muted uppercase">
+      <p className="mt-1 text-xs text-muted">
         {label}
       </p>
     </div>

@@ -3,7 +3,10 @@
 import { useState } from 'react'
 import type { GameType } from '@/lib/supabase/types'
 import {
+  TEAM_NAME_MAX_LENGTH,
+  duplicateNameMessage,
   isDuplicateName,
+  newTeamError,
   useAddTeam,
   useDeleteTeam,
   useRenameTeam,
@@ -12,8 +15,10 @@ import {
 } from '@/hooks/useTeams'
 import { useUiStore } from '@/stores/ui'
 import { toast } from '@/stores/toasts'
+import { useTeamRecordLabel } from '@/hooks/useLeaderboard'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { IconButton } from '@/components/ui/IconButton'
 
 export function TeamManager({ game }: { game: GameType }) {
   const { data: teams, isPending } = useTeams(game)
@@ -21,8 +26,7 @@ export function TeamManager({ game }: { game: GameType }) {
   const renameTeam = useRenameTeam(game)
   const deleteTeam = useDeleteTeam(game)
 
-  const slots = useUiStore((state) => state.slots[game])
-  const assignToSlot = useUiStore((state) => state.assignToSlot)
+  const recordLabel = useTeamRecordLabel(game)
   const removeTeamFromSlots = useUiStore((state) => state.removeTeamFromSlots)
 
   const [newName, setNewName] = useState('')
@@ -31,12 +35,9 @@ export function TeamManager({ game }: { game: GameType }) {
 
   function handleAdd() {
     const name = newName.trim()
-    if (!name) {
-      toast.error('Enter a team name.')
-      return
-    }
-    if (isDuplicateName(teams, name)) {
-      toast.error(`"${name}" already exists in ${game}.`)
+    const problem = newTeamError(teams, name, game)
+    if (problem) {
+      toast.error(problem)
       return
     }
 
@@ -44,11 +45,16 @@ export function TeamManager({ game }: { game: GameType }) {
     setNewName('')
   }
 
-  function handleCardTap(team: Team) {
-    const result = assignToSlot(game, team.id)
-    if (result === 'full') {
-      toast.info('Both slots are taken. Clear one first.')
+  /** An empty or unchanged name just closes the editor; a taken one keeps it open. */
+  function handleRename(team: Team, name: string) {
+    if (name && name !== team.name) {
+      if (isDuplicateName(teams, name, team.id)) {
+        toast.error(duplicateNameMessage(name, game))
+        return
+      }
+      renameTeam.mutate({ id: team.id, name })
     }
+    setEditingId(null)
   }
 
   return (
@@ -63,8 +69,8 @@ export function TeamManager({ game }: { game: GameType }) {
           onChange={(event) => setNewName(event.target.value)}
           onKeyDown={(event) => event.key === 'Enter' && handleAdd()}
           placeholder="Add a team"
-          maxLength={40}
-          className="flex-1 rounded-lg border border-border bg-bg px-3 py-2 text-sm text-fg placeholder:text-muted"
+          maxLength={TEAM_NAME_MAX_LENGTH}
+          className="field flex-1"
         />
         <Button variant="primary" onClick={handleAdd}>
           Add
@@ -72,41 +78,26 @@ export function TeamManager({ game }: { game: GameType }) {
       </div>
 
       {isPending ? (
-        <p className="text-sm text-muted">Loading teams…</p>
+        <div className="skeleton h-40" />
       ) : teams && teams.length > 0 ? (
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <ul className="card divide-y divide-border">
           {teams.map((team) => (
-            <TeamCard
+            <TeamRow
               key={team.id}
               team={team}
-              slotIndex={slots.indexOf(team.id)}
+              record={recordLabel(team.id)}
               isEditing={editingId === team.id}
-              onTap={() => handleCardTap(team)}
               onStartEdit={() => setEditingId(team.id)}
               onCancelEdit={() => setEditingId(null)}
-              onRename={(name) => {
-                if (name === team.name) {
-                  setEditingId(null)
-                  return
-                }
-                if (isDuplicateName(teams, name, team.id)) {
-                  toast.error(`"${name}" already exists in ${game}.`)
-                  return
-                }
-                renameTeam.mutate({ id: team.id, name })
-                setEditingId(null)
-              }}
+              onRename={(name) => handleRename(team, name)}
               onDelete={() => setPendingDelete(team)}
             />
           ))}
         </ul>
       ) : (
-        <div className="rounded-lg border border-dashed border-border p-6 text-center">
-          <p className="text-sm text-fg">No teams saved</p>
-          <p className="mt-1 text-xs text-muted">
-            Add teams above to get started.
-          </p>
-        </div>
+        <p className="card border-dashed p-6 text-center text-muted">
+          No teams yet. Add two to start a match.
+        </p>
       )}
 
       <ConfirmDialog
@@ -129,85 +120,49 @@ export function TeamManager({ game }: { game: GameType }) {
   )
 }
 
-interface TeamCardProps {
+interface TeamRowProps {
   team: Team
-  /** -1 when unassigned, otherwise which slot holds it. */
-  slotIndex: number
+  /** Stars and Points, once loaded. */
+  record: string | undefined
   isEditing: boolean
-  onTap: () => void
   onStartEdit: () => void
   onCancelEdit: () => void
   onRename: (name: string) => void
   onDelete: () => void
 }
 
-function TeamCard({
+function TeamRow({
   team,
-  slotIndex,
+  record,
   isEditing,
-  onTap,
   onStartEdit,
   onCancelEdit,
   onRename,
   onDelete,
-}: TeamCardProps) {
-  const assignedStyle =
-    slotIndex === 0
-      ? 'border-team1 bg-team1/10'
-      : slotIndex === 1
-        ? 'border-team2 bg-team2/10'
-        : 'border-border bg-bg'
-
+}: TeamRowProps) {
   if (isEditing) {
     return (
-      <li className={`rounded-lg border p-2 ${assignedStyle}`}>
-        <RenameForm
-          team={team}
-          onSubmit={onRename}
-          onCancel={onCancelEdit}
-        />
+      <li className="flex items-center gap-2 p-2">
+        <RenameForm team={team} onSubmit={onRename} onCancel={onCancelEdit} />
       </li>
     )
   }
 
   return (
-    <li className={`rounded-lg border transition-colors ${assignedStyle}`}>
-      <div className="flex items-center gap-1 p-2">
-        {/* The whole card is the assign target, so it is the button. The edit
-            and delete controls sit outside it to stay independently reachable. */}
-        <button
-          type="button"
-          onClick={onTap}
-          aria-pressed={slotIndex >= 0}
-          className="flex-1 truncate text-left text-sm text-fg"
-        >
-          {team.name}
-        </button>
-
-        <button
-          type="button"
-          onClick={onStartEdit}
-          aria-label={`Rename ${team.name}`}
-          className="rounded px-1 text-xs text-muted hover:text-fg"
-        >
-          ✎
-        </button>
-        <button
-          type="button"
-          onClick={onDelete}
-          aria-label={`Delete ${team.name}`}
-          className="rounded px-1 text-xs text-muted hover:text-danger"
-        >
-          ✕
-        </button>
+    <li className="flex items-center gap-2 p-2 pl-4">
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-lg font-semibold text-fg">{team.name}</p>
+        {record && <p className="numerals text-muted">{record}</p>}
       </div>
+      <IconButton icon="edit" label={`Rename ${team.name}`} onClick={onStartEdit} />
+      <IconButton icon="trash" label={`Delete ${team.name}`} onClick={onDelete} />
     </li>
   )
 }
 
 /**
  * Split out so the draft state initialises from props on mount rather than
- * being reset by an effect. TeamCard renders this only while editing, so
+ * being reset by an effect. TeamRow renders this only while editing, so
  * entering edit mode mounts a fresh copy already holding the current name.
  */
 function RenameForm({
@@ -238,27 +193,11 @@ function RenameForm({
           if (event.key === 'Enter') onSubmit(draft.trim())
           if (event.key === 'Escape') onCancel()
         }}
-        maxLength={40}
-        className="w-full rounded border border-border bg-bg px-2 py-1 text-sm text-fg"
+        maxLength={TEAM_NAME_MAX_LENGTH}
+        className="field flex-1"
       />
-      <div className="mt-1 flex justify-end gap-1">
-        <button
-          type="button"
-          onClick={onCancel}
-          aria-label="Cancel rename"
-          className="rounded px-1 text-xs text-muted hover:text-fg"
-        >
-          ✕
-        </button>
-        <button
-          type="button"
-          onClick={() => onSubmit(draft.trim())}
-          aria-label="Save name"
-          className="rounded px-1 text-xs text-accent"
-        >
-          ✓
-        </button>
-      </div>
+      <IconButton icon="check" label="Save name" onClick={() => onSubmit(draft.trim())} />
+      <IconButton icon="close" label="Cancel rename" onClick={onCancel} />
     </>
   )
 }

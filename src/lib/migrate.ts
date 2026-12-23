@@ -15,6 +15,9 @@
  * imported into a different account.
  */
 
+import { DEFAULT_DOMINO_TARGET } from './game/config'
+import { DEFAULT_POINTS_ROLLOVER, MIN_POINTS_ROLLOVER } from './game/tallies'
+
 export type BackupFormat = 'legacy' | 'current' | 'invalid'
 
 export interface ImportTeam {
@@ -297,7 +300,7 @@ export function parseLegacyBackup(data: Record<string, string>): ParseResult {
     target?: number
   } | null>('cardGame_domino_activeGame', null)
   const savedTarget = parseInt(data['cardGame_dominoTarget'] ?? '', 10)
-  const dominoTarget = isValidTarget(savedTarget) ? savedTarget : 151
+  const dominoTarget = isValidTarget(savedTarget) ? savedTarget : DEFAULT_DOMINO_TARGET
   if (activeDomino?.t1Name && activeDomino?.t2Name) {
     addTeam('domino', activeDomino.t1Name)
     addTeam('domino', activeDomino.t2Name)
@@ -319,20 +322,17 @@ export function parseLegacyBackup(data: Record<string, string>): ParseResult {
 
   // ── Settings ───────────────────────────────────────────────────────
   const legacyRollover = parseInt(data['cardGame_subRollover'] ?? '', 10)
-  const cardsRollover = parseInt(
-    data['cardGame_cardsSubRollover'] ??
-      (legacyRollover >= 2 ? String(legacyRollover) : '10'),
-    10,
-  )
-  const dominoRollover = parseInt(
-    data['cardGame_dominoSubRollover'] ??
-      (legacyRollover >= 2 ? String(legacyRollover) : '10'),
-    10,
-  )
+  // A game's own setting wins over the older shared one.
+  const sharedRollover =
+    legacyRollover >= MIN_POINTS_ROLLOVER ? legacyRollover : DEFAULT_POINTS_ROLLOVER
+  const rolloverFrom = (key: string): number => {
+    const value = parseInt(data[key] ?? String(sharedRollover), 10)
+    return Number.isFinite(value) ? value : DEFAULT_POINTS_ROLLOVER
+  }
 
   const settings: ImportSettings = {
-    cards_points_rollover: Number.isFinite(cardsRollover) ? cardsRollover : 10,
-    domino_points_rollover: Number.isFinite(dominoRollover) ? dominoRollover : 10,
+    cards_points_rollover: rolloverFrom('cardGame_cardsSubRollover'),
+    domino_points_rollover: rolloverFrom('cardGame_dominoSubRollover'),
     domino_target: dominoTarget,
   }
 
@@ -358,15 +358,6 @@ export function parseLegacyBackup(data: Record<string, string>): ParseResult {
   }
 }
 
-/**
- * Parses this app's own export format, which is already an ImportPayload —
- * re-exported as a function (rather than an identity alias) so call sites
- * don't need to know the two formats collapse to the same parse step.
- */
-export function parseCurrentBackup(data: ImportPayload): ParseResult {
-  return { payload: data, dropped: { legacyRoundRegistries: 0 } }
-}
-
 export function parseBackupFile(raw: string): ParseResult {
   let data: unknown
   try {
@@ -379,8 +370,9 @@ export function parseBackupFile(raw: string): ParseResult {
   if (format === 'legacy') {
     return parseLegacyBackup(data as Record<string, string>)
   }
+  // This app's own export is already an ImportPayload.
   if (format === 'current') {
-    return parseCurrentBackup(data as ImportPayload)
+    return { payload: data as ImportPayload, dropped: { legacyRoundRegistries: 0 } }
   }
   throw new Error('That file is not a recognized Score Keeper backup.')
 }

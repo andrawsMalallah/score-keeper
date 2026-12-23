@@ -2,17 +2,16 @@
 
 import { useEffect, useRef } from 'react'
 import { useToastStore, type ToastVariant } from '@/stores/toasts'
+import { Icon } from './Icon'
 
 /**
- * Each variant gets a coloured left edge rather than a filled background, so
- * toasts stay quiet objects and the score strip remains the only loud thing
- * on the page. Info and success both reuse the app's own accent (not either
- * team's colour) — there is no separate success tone.
+ * Only an error changes colour. Info and success both reuse the app's own
+ * accent (not either team's colour) — there is no separate success tone.
  */
-const VARIANT_EDGE: Record<ToastVariant, string> = {
-  info: 'border-l-accent',
-  success: 'border-l-accent',
-  error: 'border-l-danger',
+const VARIANT_BORDER: Record<ToastVariant, string> = {
+  info: 'border-border',
+  success: 'border-accent',
+  error: 'border-danger',
 }
 
 export function Toaster() {
@@ -20,7 +19,7 @@ export function Toaster() {
   const dismiss = useToastStore((state) => state.dismiss)
   const containerRef = useRef<HTMLDivElement>(null)
 
-  // Native <dialog showModal()> (ConfirmDialog, VictoryModal) renders in the
+  // Native <dialog showModal()> (Modal, VictoryModal) renders in the
   // browser's top layer, which sits above any z-index however
   // high — the popover API puts this container in that same top layer so a
   // toast can render above an open dialog instead of behind its backdrop.
@@ -39,7 +38,7 @@ export function Toaster() {
   }, [toasts])
 
   // A dialog opened *after* the popover was last shown still stacks above it
-  // (same insertion-order rule) — ConfirmDialog/VictoryModal both call
+  // (same insertion-order rule) — Modal and VictoryModal both call
   // showModal() from their own effects with no shared call site to
   // hook, so watch for the DOM's `open` attribute instead of threading a
   // callback through every dialog. Attribute mutation fires synchronously
@@ -72,13 +71,13 @@ export function Toaster() {
       // interrupting whatever the screen reader is currently saying.
       aria-live="polite"
       aria-atomic="false"
-      className="pointer-events-none fixed inset-0 m-0 flex h-dvh max-h-none w-screen flex-col items-end justify-end gap-2 border-0 bg-transparent p-4"
+      className="pointer-events-none fixed inset-0 m-0 flex h-dvh max-h-none w-screen flex-col items-center justify-start gap-2 border-0 bg-transparent p-4 pt-[max(1rem,env(safe-area-inset-top))]"
     >
       {toasts.map((toast) => (
         <div
           key={toast.id}
           role={toast.variant === 'error' ? 'alert' : 'status'}
-          className={`pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-lg border border-border border-l-4 bg-surface px-4 py-3 text-sm shadow-lg ${VARIANT_EDGE[toast.variant]}`}
+          className={`toast-enter pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-2xl border bg-raise px-4 py-3 shadow-[0_10px_30px_rgb(0_0_0/0.3)] ${VARIANT_BORDER[toast.variant]}`}
         >
           <p className="flex-1 text-fg">{toast.message}</p>
 
@@ -89,7 +88,7 @@ export function Toaster() {
                 toast.action?.onClick()
                 dismiss(toast.id)
               }}
-              className="shrink-0 rounded px-2 py-1 text-xs font-semibold text-accent hover:bg-border"
+              className="pressable min-h-10 shrink-0 rounded-xl bg-accent px-3 text-sm font-bold text-on-accent"
             >
               {toast.action.label}
             </button>
@@ -99,9 +98,9 @@ export function Toaster() {
             type="button"
             onClick={() => dismiss(toast.id)}
             aria-label="Dismiss notification"
-            className="shrink-0 rounded px-1 text-muted hover:text-fg"
+            className="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted hover:text-fg"
           >
-            ✕
+            <Icon name="close" className="size-4" />
           </button>
         </div>
       ))}

@@ -1,22 +1,25 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import { justReachedTarget } from '@/lib/game/scoring'
+import { shouldAnnounceTarget, type TargetState, type Totals } from '@/lib/game/scoring'
 import { vibrate } from '@/lib/haptics'
 import { toast, useToastStore } from '@/stores/toasts'
 
 /**
  * The domino "target reached" popup (§2.5): a toast with a "Declare a Winner"
- * button, shown when a round takes the match over its target, whether it was
- * added or edited here or arrived from another phone.
+ * button, shown whenever a round leaves the match at or over its target,
+ * whether it was added or edited here or arrived from another phone.
  *
  * Pass `undefined` for `reached` until the rounds have loaded.
  */
 export function useTargetReachedToast(
   reached: boolean | undefined,
+  totals: Totals,
   onDeclare: () => void,
 ) {
-  const previousReached = useRef<boolean | undefined>(undefined)
+  const previousState = useRef<TargetState | undefined>(undefined)
+  // Taken apart so the effect runs on a real score change, not on every render.
+  const { team1, team2 } = totals
 
   // The toast outlives the render that raised it, so its button reads the
   // newest handler rather than the scores as they were at that moment.
@@ -26,9 +29,11 @@ export function useTargetReachedToast(
   })
 
   useEffect(() => {
-    const crossed = justReachedTarget(previousReached.current, reached)
-    previousReached.current = reached
-    if (!crossed) return
+    const previous = previousState.current
+    const current =
+      reached === undefined ? undefined : { reached, totals: { team1, team2 } }
+    previousState.current = current
+    if (!current || !shouldAnnounceTarget(previous, current)) return
 
     vibrate('milestone')
     const toastId = toast.success('Target reached!', {
@@ -36,7 +41,7 @@ export function useTargetReachedToast(
       onClick: () => onDeclareRef.current(),
     })
 
-    // Withdrawn if the score drops back under, or the screen is left.
+    // Withdrawn when the scores change again, or the screen is left.
     return () => useToastStore.getState().dismiss(toastId)
-  }, [reached])
+  }, [reached, team1, team2])
 }

@@ -9,46 +9,46 @@ import { LoadMoreButton } from '@/components/ui/LoadMoreButton'
 export function Leaderboard({ game }: { game: GameType }) {
   const { rows, isPending, hasMore, isLoadingMore, loadMore } = useLeaderboard(game)
 
-  if (isPending) {
-    return <p className="text-sm text-muted">Loading leaderboard…</p>
-  }
+  if (isPending) return <div className="skeleton h-44" />
 
   if (!rows || rows.length === 0) {
     return (
-      <p className="text-sm text-muted">
-        No teams saved yet. Add teams above to start a leaderboard.
+      <p className="text-muted">
+        No teams yet. Add teams to start a leaderboard.
       </p>
     )
   }
 
   return (
-    <div className="space-y-3">
-      <ul className="space-y-2">
+    <div className="space-y-2">
+      <ul className="card divide-y divide-border">
         {rows.map((row, index) => (
-          <li
-            key={row.id}
-            className="flex items-center gap-3 rounded-lg border border-border bg-bg px-3 py-2"
-          >
-            <span className="w-6 text-center text-base" aria-hidden="true">
+          <li key={row.id} className="flex min-h-16 items-center gap-3 px-3">
+            <span className="numerals w-8 text-center text-2xl font-bold text-muted" aria-hidden="true">
               {rankBadge(index)}
             </span>
-            <span className="flex-1 truncate text-sm font-semibold text-fg">
+            <span className="min-w-0 flex-1 truncate text-lg font-semibold text-fg">
               {row.name}
             </span>
-            <span className="numerals text-sm text-muted">
-              <span className="font-bold text-fg">{row.star_wins}</span> stars
-            </span>
-            <span className="numerals text-sm text-muted">
-              <span className="font-bold text-fg">{row.point_wins}</span> pts
-            </span>
-            <span className="numerals text-sm text-muted">
-              <span className="font-bold text-fg">{row.rounds_won}</span> rnds
-            </span>
+            <Figure value={row.star_wins} label="stars" />
+            <Figure value={row.point_wins} label="pts" />
+            <Figure value={row.rounds_won} label="rounds" />
           </li>
         ))}
       </ul>
 
       {hasMore && <LoadMoreButton isLoading={isLoadingMore} onClick={loadMore} />}
     </div>
+  )
+}
+
+function Figure({ value, label }: { value: number; label: string }) {
+  return (
+    <span className="w-11 shrink-0 text-center">
+      <span className="numerals block text-2xl leading-none font-bold text-fg">
+        {value}
+      </span>
+      <span className="text-xs text-muted">{label}</span>
+    </span>
   )
 }

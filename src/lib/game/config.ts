@@ -27,7 +27,12 @@ export interface GameConfig {
   label: string
   /** Glyph shown in the title badge while a match of this game is running. */
   badgeGlyph: string
+  /** How the game is won, in a few words. */
+  tagline: string
 }
+
+/** The domino target until the account saves its own; matches the schema default. */
+export const DEFAULT_DOMINO_TARGET = 151
 
 export const GAME_CONFIGS: Record<GameType, GameConfig> = {
   cards: {
@@ -39,6 +44,7 @@ export const GAME_CONFIGS: Record<GameType, GameConfig> = {
     rolloverSetting: 'cards_points_rollover',
     label: 'Cards',
     badgeGlyph: '♠',
+    tagline: 'Lowest total wins',
   },
   domino: {
     winnerIs: 'higher',
@@ -49,6 +55,7 @@ export const GAME_CONFIGS: Record<GameType, GameConfig> = {
     rolloverSetting: 'domino_points_rollover',
     label: 'Domino',
     badgeGlyph: '🁺',
+    tagline: 'First to the target wins',
   },
 }
 

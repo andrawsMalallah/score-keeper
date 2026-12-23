@@ -269,15 +269,7 @@ type PublicSchema = Database['public']
 
 export type Tables<T extends keyof PublicSchema['Tables']> =
   PublicSchema['Tables'][T]['Row']
-export type TablesInsert<T extends keyof PublicSchema['Tables']> =
-  PublicSchema['Tables'][T]['Insert']
-export type TablesUpdate<T extends keyof PublicSchema['Tables']> =
-  PublicSchema['Tables'][T]['Update']
 
-export type Team = Tables<'teams'>
-export type RoundType = Tables<'round_types'>
-export type Match = Tables<'matches'>
 export type Round = Tables<'rounds'>
 export type PairTally = Tables<'pair_tallies'>
-export type Settings = Tables<'settings'>
 export type LeaderboardRow = PublicSchema['Views']['leaderboard']['Row']

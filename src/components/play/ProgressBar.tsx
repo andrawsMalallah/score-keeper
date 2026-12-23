@@ -7,12 +7,12 @@ import {
   momentumPercent,
   pointsNeeded,
   targetPercent,
-  sumTotals,
   type Totals,
 } from '@/lib/game/scoring'
+import { TEAM_STYLES } from '@/lib/teamStyles'
 
 /**
- * The thin two-tone strip above the controls (§6.4): team1's colour from the
+ * The thin two-tone strip under the team blocks (§6.4): team1's colour from the
  * left, team2's from the right, meeting at the momentum point — a tug-of-war
  * rope rather than a progress bar.
  *
@@ -45,10 +45,10 @@ export function ProgressBar({
       aria-valuemin={0}
       aria-valuemax={100}
       aria-label={label}
-      className="relative h-1 w-full overflow-hidden rounded-full bg-team2"
+      className="relative h-2 w-full overflow-hidden rounded-full bg-team2"
     >
       <div
-        className="h-full bg-team1 transition-[width] duration-300"
+        className="h-full bg-team1 transition-[width] duration-500 ease-out"
         style={{ width: `${percent}%` }}
       />
     </div>
@@ -56,50 +56,45 @@ export function ProgressBar({
 }
 
 /**
- * Totals summary under the strip. Cards reports who leads and by how much;
+ * The one-line verdict under the bar. Cards reports who leads and by how much;
  * domino reports how far each team still is from the target.
  */
 export function TotalsFooter({
-  rounds,
+  totals,
   config,
   target,
   team1Name,
   team2Name,
 }: {
-  rounds: readonly { t1_points: number; t2_points: number }[]
+  totals: Totals
   config: GameConfig
   target: number | null
   team1Name: string
   team2Name: string
 }) {
-  const totals = sumTotals(rounds)
   const leader = leadingSlot(totals, config)
 
   if (config.usesTarget && target) {
-    const needed = {
-      team1: pointsNeeded(totals.team1, target),
-      team2: pointsNeeded(totals.team2, target),
-    }
     return (
       // Announced politely so a screen reader hears the score change without
       // interrupting whatever it is currently reading.
-      <div aria-live="polite" className="grid grid-cols-2 gap-3 text-sm">
-        <NeedsCell name={team1Name} needed={needed.team1} />
-        <NeedsCell name={team2Name} needed={needed.team2} />
+      <div aria-live="polite" className="grid grid-cols-2 gap-1">
+        <NeedsCell name={team1Name} needed={pointsNeeded(totals.team1, target)} />
+        <NeedsCell name={team2Name} needed={pointsNeeded(totals.team2, target)} />
       </div>
     )
   }
 
   return (
-    <p aria-live="polite" className="text-sm text-muted">
+    <p aria-live="polite" className="rounded-xl bg-raise px-3 py-2.5 text-center text-fg">
       {leader === null ? (
         'Scores are tied'
       ) : (
         <>
-          <span className="font-semibold text-fg">
+          <span className={`font-bold ${TEAM_STYLES[leader].text}`}>
             {leader === 'team1' ? team1Name : team2Name}
           </span>{' '}
-          leads by <span className="numerals">{margin(totals)}</span>
+          leads by <span className="numerals text-xl font-bold">{margin(totals)}</span>
         </>
       )}
     </p>
@@ -108,15 +103,14 @@ export function TotalsFooter({
 
 function NeedsCell({ name, needed }: { name: string; needed: number }) {
   return (
-    <div className="rounded-lg border border-border bg-bg px-3 py-2">
-      <p className="truncate text-xs text-muted">{name}</p>
+    <p className="min-w-0 break-words rounded-xl bg-raise px-3 py-2.5 text-center text-fg">
       {needed === 0 ? (
-        <p className="text-sm font-semibold text-accent">✓ Target reached</p>
+        <span className="font-bold">{name} reached the target</span>
       ) : (
-        <p className="text-sm text-fg">
-          needs <span className="numerals font-semibold">{needed}</span>
-        </p>
+        <>
+          {name} needs <span className="numerals text-xl font-bold">{needed}</span>
+        </>
       )}
-    </div>
+    </p>
   )
 }

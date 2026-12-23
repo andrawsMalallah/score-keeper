@@ -2,10 +2,11 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
-import type { Database } from '@/lib/supabase/types'
+import type { Round } from '@/lib/supabase/types'
 import { toast } from '@/stores/toasts'
+import { allLeaderboardsKey } from './useLeaderboard'
 
-export type Round = Database['public']['Tables']['rounds']['Row']
+export type { Round }
 
 export const roundsKey = (matchId: string) => ['rounds', matchId] as const
 
@@ -111,7 +112,7 @@ export function useAddRound() {
       )
       // Rounds won is derived from the rounds table by the leaderboard view,
       // so the view is stale but nothing needs incrementing by hand.
-      queryClient.invalidateQueries({ queryKey: ['leaderboard'] })
+      queryClient.invalidateQueries({ queryKey: allLeaderboardsKey })
     },
   })
 }
@@ -175,7 +176,7 @@ export function useEditRound() {
     // An edit can flip which team won the round, which changes the derived
     // rounds-won count.
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['leaderboard'] })
+      queryClient.invalidateQueries({ queryKey: allLeaderboardsKey })
     },
   })
 }
@@ -208,7 +209,7 @@ export function useDeleteRound() {
     },
 
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['leaderboard'] })
+      queryClient.invalidateQueries({ queryKey: allLeaderboardsKey })
     },
   })
 }

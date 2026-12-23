@@ -11,7 +11,7 @@ export function LoadMoreButton({
   onClick: () => void
 }) {
   return (
-    <Button variant="ghost" disabled={isLoading} onClick={onClick}>
+    <Button variant="ghost" className="w-full" disabled={isLoading} onClick={onClick}>
       {isLoading ? 'Loading…' : 'Load more'}
     </Button>
   )

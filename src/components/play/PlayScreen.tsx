@@ -27,14 +27,20 @@ import { usePairTally } from '@/hooks/usePairTally'
 import { useRounds } from '@/hooks/useRounds'
 import { useSettings } from '@/hooks/useSettings'
 import { useTargetReachedToast } from '@/hooks/useTargetReachedToast'
-import { useTeams } from '@/hooks/useTeams'
+import { teamNameById, useTeams } from '@/hooks/useTeams'
 import { toast } from '@/stores/toasts'
 import { vibrate } from '@/lib/haptics'
+import { formatRecord } from '@/lib/format'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { Icon } from '@/components/ui/Icon'
+import { IconButton } from '@/components/ui/IconButton'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Modal } from '@/components/ui/Modal'
 import { PairTallyRail } from './PairTallyRail'
 import { RoundForm } from './RoundForm'
 import { ScoreStrip } from './ScoreStrip'
+import { TeamScores } from './TeamScores'
 import { ProgressBar, TotalsFooter } from './ProgressBar'
 import { VictoryModal, type VictoryData } from './VictoryModal'
 
@@ -52,6 +58,8 @@ export function PlayScreen({ game }: { game: GameType }) {
   const declareWinner = useDeclareWinner(game)
   const startMatch = useStartMatch(game)
 
+  const [optionsOpen, setOptionsOpen] = useState(false)
+  const [addingRound, setAddingRound] = useState(false)
   const [confirmEnd, setConfirmEnd] = useState(false)
   const [confirmDeclare, setConfirmDeclare] = useState(false)
   const [victory, setVictory] = useState<VictoryData | null>(null)
@@ -81,32 +89,33 @@ export function PlayScreen({ game }: { game: GameType }) {
     )
   }
 
-  const teamName = (id: string) =>
-    teams?.find((team) => team.id === id)?.name ?? '—'
-  const team1Name = match ? teamName(match.team1_id) : ''
-  const team2Name = match ? teamName(match.team2_id) : ''
+  const team1Name = match ? teamNameById(teams, match.team1_id) : ''
+  const team2Name = match ? teamNameById(teams, match.team2_id) : ''
 
   const roundList = rounds ?? []
   const totals = sumTotals(roundList)
   const canDeclare =
     !!match && canDeclareWinner(roundList, config, match.target_points)
 
-  const declareLeader = leadingSlot(totals, config)
-  const declareWinnerName =
-    declareLeader === 'team1'
-      ? team1Name
-      : declareLeader === 'team2'
-        ? team2Name
-        : null
+  const leader = leadingSlot(totals, config)
+  const leaderName = leader === 'team2' ? team2Name : team1Name
 
   useTargetReachedToast(
     config.usesTarget && match && rounds ? canDeclare : undefined,
+    totals,
     handleDeclareWinnerRequest,
   )
 
+  /** The pair's Stars and Points, once loaded; no row yet means none so far. */
+  function pairRecord(teamId: string): string | undefined {
+    if (tally === undefined) return undefined
+    const scores = readTally(tally, teamId)
+    return formatRecord(scores.stars, scores.points)
+  }
+
   function handleDeclareWinnerRequest() {
     if (!match || !canDeclare) return
-    if (declareLeader === null) {
+    if (leader === null) {
       toast.error('Scores are tied — cannot declare a winner yet.')
       return
     }
@@ -114,11 +123,9 @@ export function PlayScreen({ game }: { game: GameType }) {
   }
 
   function handleDeclareWinner() {
-    if (!match || declareLeader === null) return
+    if (!match || leader === null) return
 
-    const leader = declareLeader
     const winnerTeamId = leader === 'team1' ? match.team1_id : match.team2_id
-    const winnerName = leader === 'team1' ? team1Name : team2Name
 
     // Worked out before declaring: the database credits the tally as part of
     // the declare, so afterwards the cached one may already include this win.
@@ -127,8 +134,8 @@ export function PlayScreen({ game }: { game: GameType }) {
       tally === undefined
         ? null
         : starEarnedMessage(
-            winnerName,
-            tally && readTally(tally, winnerTeamId),
+            leaderName,
+            readTally(tally, winnerTeamId),
             settings?.[config.rolloverSetting] ?? DEFAULT_POINTS_ROLLOVER,
           )
 
@@ -140,7 +147,7 @@ export function PlayScreen({ game }: { game: GameType }) {
           // No buzz of its own: a second one would cut the victory buzz off.
           if (starMessage) toast.success(starMessage)
           setVictory({
-            winnerName,
+            winnerName: leaderName,
             winnerTeam: leader,
             rounds: roundList.length,
             totalScore: leaderTotal(totals, config),
@@ -165,62 +172,132 @@ export function PlayScreen({ game }: { game: GameType }) {
   // it — that was the original bug. Keeping one call site at a fixed tree
   // position keeps the same element identity across every state combination.
   return (
-    <div className="space-y-5">
+    <div className="flex flex-1 flex-col">
+      <PageHeader
+        title={`${config.badgeGlyph} ${config.label} · Round ${roundList.length + 1}`}
+        subtitle={
+          config.usesTarget && match?.target_points
+            ? `First to ${match.target_points} wins`
+            : config.tagline
+        }
+        backHref={`/${game}`}
+        backLabel={`Back to ${config.label}`}
+        action={
+          match && (
+            <IconButton
+              icon="more"
+              label="Match options"
+              onClick={() => setOptionsOpen(true)}
+            />
+          )
+        }
+      />
+
       {matchPending ? (
-        <p className="text-sm text-muted">Loading match…</p>
+        <div className="mx-auto w-full max-w-xl space-y-3 px-3">
+          <div className="skeleton h-52" />
+          <div className="skeleton h-64" />
+        </div>
       ) : match ? (
         <>
-          <div className="flex items-center justify-between gap-3">
-            <h1 className="font-display text-[22px] font-bold text-fg">
-              <span className="text-team1">{team1Name}</span>
-              <span className="mx-2 text-muted">vs</span>
-              <span className="text-team2">{team2Name}</span>
-            </h1>
+          <main className="page-enter mx-auto w-full max-w-xl flex-1 space-y-2.5 px-3 pb-28">
+            <TeamScores
+              team1={{
+                name: team1Name,
+                score: totals.team1,
+                footnote: pairRecord(match.team1_id),
+              }}
+              team2={{
+                name: team2Name,
+                score: totals.team2,
+                footnote: pairRecord(match.team2_id),
+              }}
+            />
 
-            <Button variant="ghost" onClick={() => setConfirmEnd(true)}>
-              End game
-            </Button>
+            <ProgressBar
+              totals={totals}
+              config={config}
+              target={match.target_points}
+            />
+
+            <TotalsFooter
+              totals={totals}
+              config={config}
+              target={match.target_points}
+              team1Name={team1Name}
+              team2Name={team2Name}
+            />
+
+            <ScoreStrip
+              match={match}
+              rounds={roundList}
+              config={config}
+              team1Name={team1Name}
+              team2Name={team2Name}
+            />
+          </main>
+
+          <div className="fixed inset-x-0 bottom-0 bg-bg pb-[env(safe-area-inset-bottom)]">
+            <div className="mx-auto flex max-w-xl gap-2.5 p-3">
+              <Button
+                // Neutral until a team is actually ahead (no rounds yet, or
+                // tied), then takes the leading team's colour — a glance at the
+                // button says who is winning.
+                variant={leader ?? 'secondary'}
+                disabled={!canDeclare}
+                onClick={handleDeclareWinnerRequest}
+                className="min-h-15 flex-1"
+              >
+                Declare winner
+              </Button>
+              <Button
+                variant="primary"
+                onClick={() => setAddingRound(true)}
+                className="flex min-h-15 flex-[1.4] items-center justify-center gap-2 text-lg"
+              >
+                <Icon name="plus" />
+                Add round
+              </Button>
+            </div>
           </div>
 
-          <ProgressBar
-            totals={totals}
-            config={config}
-            target={match.target_points}
-          />
+          <Modal
+            open={addingRound}
+            title={`Round ${roundList.length + 1}`}
+            onClose={() => setAddingRound(false)}
+          >
+            <RoundForm
+              match={match}
+              config={config}
+              team1Name={team1Name}
+              team2Name={team2Name}
+              onSaved={() => setAddingRound(false)}
+            />
+          </Modal>
 
-          <ScoreStrip
-            match={match}
-            rounds={roundList}
-            config={config}
-            team1Name={team1Name}
-            team2Name={team2Name}
-          />
-
-          <TotalsFooter
-            rounds={roundList}
-            config={config}
-            target={match.target_points}
-            team1Name={team1Name}
-            team2Name={team2Name}
-          />
-
-          <PairTallyRail
-            game={game}
-            team1Id={match.team1_id}
-            team2Id={match.team2_id}
-            team1Name={team1Name}
-            team2Name={team2Name}
-          />
-
-          <RoundForm
-            match={match}
-            config={config}
-            team1Name={team1Name}
-            team2Name={team2Name}
-            canDeclare={canDeclare}
-            leader={declareLeader}
-            onDeclareWinner={handleDeclareWinnerRequest}
-          />
+          <Modal
+            open={optionsOpen}
+            title="Match options"
+            onClose={() => setOptionsOpen(false)}
+          >
+            <PairTallyRail
+              game={game}
+              team1Id={match.team1_id}
+              team2Id={match.team2_id}
+              team1Name={team1Name}
+              team2Name={team2Name}
+            />
+            <Button
+              variant="dangerOutline"
+              className="shrink-0"
+              onClick={() => {
+                setOptionsOpen(false)
+                setConfirmEnd(true)
+              }}
+            >
+              End game
+            </Button>
+          </Modal>
 
           <ConfirmDialog
             open={confirmEnd}
@@ -239,11 +316,7 @@ export function PlayScreen({ game }: { game: GameType }) {
           <ConfirmDialog
             open={confirmDeclare}
             title="Declare a winner?"
-            body={
-              declareWinnerName
-                ? `${declareWinnerName} wins the match. The match is archived to history and cannot be edited afterward.`
-                : 'The match is archived to history and cannot be edited afterward.'
-            }
+            body={`${leader ? `${leaderName} wins the match. ` : ''}The match is archived to history and cannot be edited afterward.`}
             confirmLabel="Declare winner"
             onCancel={() => setConfirmDeclare(false)}
             onConfirm={() => {

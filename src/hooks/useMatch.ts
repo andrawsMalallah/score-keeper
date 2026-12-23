@@ -5,6 +5,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
 import type { Database, GameType } from '@/lib/supabase/types'
 import { toast } from '@/stores/toasts'
+import { allLeaderboardsKey, leaderboardKey } from './useLeaderboard'
+import { matchHistoryKey } from './useMatchHistory'
+import { allPairTalliesKey, anyPairTallyKey } from './usePairTally'
 import { roundsKey } from './useRounds'
 
 export type Match = Database['public']['Tables']['matches']['Row']
@@ -105,10 +108,10 @@ export function useDeclareWinner(game: GameType) {
 
     onSuccess: () => {
       queryClient.setQueryData(activeMatchKey(game), null)
-      queryClient.invalidateQueries({ queryKey: ['leaderboard'] })
-      queryClient.invalidateQueries({ queryKey: ['pair-tally'] })
-      queryClient.invalidateQueries({ queryKey: ['pair-tallies', game] })
-      queryClient.invalidateQueries({ queryKey: ['history', game] })
+      queryClient.invalidateQueries({ queryKey: allLeaderboardsKey })
+      queryClient.invalidateQueries({ queryKey: anyPairTallyKey })
+      queryClient.invalidateQueries({ queryKey: allPairTalliesKey(game) })
+      queryClient.invalidateQueries({ queryKey: matchHistoryKey(game) })
     },
 
     onError: (error) => {
@@ -148,7 +151,7 @@ export function useAbandonMatch(game: GameType) {
 
     // The match's rounds are deleted with it, and the leaderboard counts them.
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['leaderboard', game] })
+      queryClient.invalidateQueries({ queryKey: leaderboardKey(game) })
     },
   })
 }

@@ -2,7 +2,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
-import type { Database, GameType, Round } from '@/lib/supabase/types'
+import type { Database, Round } from '@/lib/supabase/types'
 import type { ImportMatch, ImportPayload, ImportTeam, ParseResult } from '@/lib/migrate'
 import { parseBackupFile } from '@/lib/migrate'
 import { toast } from '@/stores/toasts'
@@ -116,9 +116,6 @@ export function useExportBackup() {
   })
 }
 
-/** Every cache keyed by game needs invalidating after an import replaces all data. */
-const GAMES: GameType[] = ['cards', 'domino']
-
 export function useImportBackup() {
   const queryClient = useQueryClient()
 
@@ -144,10 +141,6 @@ export function useImportBackup() {
           ? ' Lifetime rounds-won counters were recomputed from imported matches; counts from matches not in your history could not be restored.'
           : ''
       toast.success(`Backup imported successfully!${note}`)
-
-      for (const game of GAMES) {
-        queryClient.invalidateQueries({ queryKey: ['leaderboard', game] })
-      }
     },
 
     onError: (error) => {

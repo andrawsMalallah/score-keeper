@@ -2,15 +2,19 @@
 
 import { useEffect, useRef } from 'react'
 import { fireConfetti } from '@/lib/confetti'
+import { formatScore } from '@/lib/format'
+import type { Slot } from '@/lib/game/scoring'
+import { TEAM_STYLES } from '@/lib/teamStyles'
 import { Button } from '@/components/ui/Button'
+import { Logo } from '@/components/ui/Logo'
 
 export interface VictoryData {
   winnerName: string
-  winnerTeam: 'team1' | 'team2'
+  winnerTeam: Slot
   rounds: number
   totalScore: number
   margin: number
-  /** Carried so "Start New Match" can restart with the same teams even after
+  /** Carried so "Rematch" can restart with the same teams even after
    *  the finished match has already been cleared from the active-match cache. */
   team1Id: string
   team2Id: string
@@ -24,7 +28,7 @@ interface VictoryModalProps {
 }
 
 /**
- * The victory moment (§2.9): trophy, winner name, three stat boxes, confetti.
+ * The victory moment (§2.9): cup, winner name, three stat boxes, confetti.
  * `data` is captured by the caller at declare time so the modal keeps showing
  * the finished match's numbers even after the active-match query flips to null.
  */
@@ -41,6 +45,8 @@ export function VictoryModal({ data, onRematch, onEndGame }: VictoryModalProps) 
 
   if (!data) return null
 
+  const winnerStyle = TEAM_STYLES[data.winnerTeam]
+
   return (
     <dialog
       ref={dialogRef}
@@ -51,59 +57,57 @@ export function VictoryModal({ data, onRematch, onEndGame }: VictoryModalProps) 
         event.preventDefault()
         onEndGame()
       }}
-      className="w-full max-w-xl rounded-xl border border-border bg-surface p-6 text-center text-fg motion-safe:open:animate-[victory-scale-in_240ms_ease-out] backdrop:bg-black/85"
+      className="m-auto w-[calc(100vw-2rem)] max-w-md overflow-hidden rounded-3xl border border-border bg-surface text-center text-fg motion-safe:open:animate-[modal-in_300ms_cubic-bezier(0.22,1,0.36,1)]"
     >
-      <p className="text-4xl" aria-hidden="true">
-        🏆
-      </p>
-      <h2
-        id="victory-modal-title"
-        className="mt-2 font-display text-2xl font-bold text-fg"
+      <div
+        className={`flex flex-col items-center gap-2 px-6 py-7 ${winnerStyle.solid}`}
       >
-        Victory!
-      </h2>
-      <p className="mt-1 text-sm text-muted">
-        <span className="font-semibold text-fg">{data.winnerName}</span> has
-        won the match!
-      </p>
-
-      <div className="mt-5 grid grid-cols-3 gap-2">
-        <StatBox label="Rounds" value={data.rounds} />
-        <StatBox label="Total Score" value={data.totalScore} />
-        <StatBox label="Margin" value={data.margin} />
+        <Logo className="size-24" starColor={winnerStyle.color} />
+        <h2
+          id="victory-modal-title"
+          className="font-display text-5xl leading-none font-extrabold break-words"
+        >
+          {data.winnerName} wins!
+        </h2>
       </div>
 
-      <div className="mt-6 grid grid-cols-2 gap-2">
-        <Button
-          variant="secondary"
-          onClick={() => {
-            dialogRef.current?.close()
-            onEndGame()
-          }}
-        >
-          End Game
-        </Button>
-        <Button
-          variant="primary"
-          onClick={() => {
-            dialogRef.current?.close()
-            onRematch()
-          }}
-        >
-          Rematch
-        </Button>
+      <div className="space-y-5 p-5">
+        <div className="grid grid-cols-3 gap-2">
+          <StatBox label="Rounds" value={String(data.rounds)} />
+          <StatBox label="Total score" value={formatScore(data.totalScore)} />
+          <StatBox label="Margin" value={String(data.margin)} />
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Button
+            variant="secondary"
+            onClick={() => {
+              dialogRef.current?.close()
+              onEndGame()
+            }}
+          >
+            End game
+          </Button>
+          <Button
+            variant="primary"
+            onClick={() => {
+              dialogRef.current?.close()
+              onRematch()
+            }}
+          >
+            Rematch
+          </Button>
+        </div>
       </div>
     </dialog>
   )
 }
 
-function StatBox({ label, value }: { label: string; value: number }) {
+function StatBox({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-border bg-bg px-2 py-3">
-      <p className="numerals text-xl font-bold text-fg">{value}</p>
-      <p className="mt-0.5 text-[10px] tracking-wide text-muted uppercase">
-        {label}
-      </p>
+    <div className="rounded-2xl bg-raise px-2 py-3">
+      <p className="numerals text-3xl font-bold text-fg">{value}</p>
+      <p className="text-xs text-muted">{label}</p>
     </div>
   )
 }

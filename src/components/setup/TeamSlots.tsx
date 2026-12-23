@@ -1,65 +1,74 @@
 'use client'
 
+import { useState } from 'react'
 import type { GameType } from '@/lib/supabase/types'
 import { useUiStore } from '@/stores/ui'
 import { useTeams } from '@/hooks/useTeams'
+import { useTeamRecordLabel } from '@/hooks/useLeaderboard'
+import { vibrate } from '@/lib/haptics'
+import { TEAM_STYLES } from '@/lib/teamStyles'
+import { Icon } from '@/components/ui/Icon'
+import { TeamPicker } from './TeamPicker'
 
 /**
- * The two staged team positions. team1's colour marks Team 1 and team2's
- * marks Team 2 everywhere they appear, so a glance at a colour identifies
- * the side without reading the label.
+ * The two team positions of a new match. Both start empty; pressing one opens
+ * the team list, and picking a team closes it.
  */
-const SLOT_STYLES = [
-  { badge: 'Team 1', accent: 'border-team1/50', text: 'text-team1' },
-  { badge: 'Team 2', accent: 'border-team2/50', text: 'text-team2' },
-] as const
-
 export function TeamSlots({ game }: { game: GameType }) {
   const { data: teams } = useTeams(game)
+  const recordLabel = useTeamRecordLabel(game)
   const slots = useUiStore((state) => state.slots[game])
-  const clearSlot = useUiStore((state) => state.clearSlot)
-
-  const teamName = (id: string | null) =>
-    id === null ? null : (teams?.find((team) => team.id === id)?.name ?? null)
+  const [pickingSlot, setPickingSlot] = useState<0 | 1 | null>(null)
 
   return (
-    <div className="grid grid-cols-2 gap-3">
-      {slots.map((teamId, index) => {
-        const style = SLOT_STYLES[index]
-        const name = teamName(teamId)
+    <>
+      <div className="grid grid-cols-2 gap-2.5">
+        {slots.map((teamId, index) => {
+          const label = `Team ${index + 1}`
+          const style = TEAM_STYLES[index === 0 ? 'team1' : 'team2']
+          const name = teams?.find((team) => team.id === teamId)?.name
 
-        return (
-          <div
-            key={style.badge}
-            className={`rounded-xl border bg-bg p-3 ${name ? style.accent : 'border-dashed border-border'}`}
-          >
-            <div className="flex items-start justify-between gap-2">
-              <span
-                className={`text-xs font-semibold tracking-wide uppercase ${style.text}`}
-              >
-                {style.badge}
-              </span>
-
-              {name && (
-                <button
-                  type="button"
-                  onClick={() => clearSlot(game, index as 0 | 1)}
-                  aria-label={`Clear ${style.badge}`}
-                  className="rounded text-muted hover:text-fg"
-                >
-                  ✕
-                </button>
-              )}
-            </div>
-
-            <p
-              className={`mt-1 truncate text-sm ${name ? 'text-fg' : 'text-muted'}`}
+          return (
+            <button
+              key={label}
+              type="button"
+              aria-label={
+                name ? `${label}: ${name}. Change team` : `Choose ${label.toLowerCase()}`
+              }
+              onClick={() => {
+                vibrate('selection')
+                setPickingSlot(index as 0 | 1)
+              }}
+              className={`pressable flex h-40 min-w-0 flex-col rounded-2xl border-2 p-4 ${
+                name
+                  ? `items-start justify-between text-left ${style.border} ${style.solid}`
+                  : `items-center justify-center gap-2 border-dashed ${style.border} ${style.text}`
+              }`}
             >
-              {name ?? 'Tap a team below'}
-            </p>
-          </div>
-        )
-      })}
-    </div>
+              {name ? (
+                <>
+                  <span className="text-sm font-semibold">{label}</span>
+                  <span className="numerals w-full truncate text-4xl font-extrabold">
+                    {name}
+                  </span>
+                  <span className="text-sm">{recordLabel(teamId)}</span>
+                </>
+              ) : (
+                <>
+                  <Icon name="plus" className="size-8" />
+                  <span className="font-bold">Choose {label.toLowerCase()}</span>
+                </>
+              )}
+            </button>
+          )
+        })}
+      </div>
+
+      <TeamPicker
+        game={game}
+        slotIndex={pickingSlot}
+        onClose={() => setPickingSlot(null)}
+      />
+    </>
   )
 }

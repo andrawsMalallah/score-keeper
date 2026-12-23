@@ -14,6 +14,8 @@ import { planRoundTypeDeletion } from '@/lib/game/roundTypes'
 import { toast } from '@/stores/toasts'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { IconButton } from '@/components/ui/IconButton'
+import { formatScore } from '@/lib/format'
 
 /**
  * Managed list of cards round types (§2.3). Rendered only for cards, gated by
@@ -53,6 +55,49 @@ export function RoundTypeManager() {
 
   return (
     <div className="space-y-4">
+      {isPending ? (
+        <div className="skeleton h-32" />
+      ) : roundTypes && roundTypes.length > 0 ? (
+        <ul className="card divide-y divide-border">
+          {roundTypes.map((type) => (
+            <li key={type.id} className="flex items-center gap-2 p-2 pl-4">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="truncate text-lg font-semibold text-fg">{type.name}</span>
+                  {type.is_default && (
+                    <span className="shrink-0 rounded-full bg-accent px-2.5 py-0.5 text-xs font-bold text-on-accent">
+                      Default
+                    </span>
+                  )}
+                </div>
+                <p className="numerals text-muted">
+                  Winner {formatScore(type.winner_pts)}
+                  {type.loser_pts !== null && ` · Loser ${type.loser_pts}`}
+                </p>
+              </div>
+
+              {!type.is_default && (
+                <Button
+                  variant="ghost"
+                  onClick={() => setDefault.mutate(type.id)}
+                  className="shrink-0 text-sm"
+                >
+                  Set default
+                </Button>
+              )}
+
+              <IconButton
+                icon="trash"
+                label={`Delete ${type.name}`}
+                onClick={() => handleDelete(type)}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-muted">No round types yet.</p>
+      )}
+
       <AddRoundTypeForm
         onAdd={(input) => {
           if (isDuplicateRoundTypeName(roundTypes, input.name)) {
@@ -63,55 +108,6 @@ export function RoundTypeManager() {
           return true
         }}
       />
-
-      {isPending ? (
-        <p className="text-sm text-muted">Loading round types…</p>
-      ) : roundTypes && roundTypes.length > 0 ? (
-        <ul className="space-y-2">
-          {roundTypes.map((type) => (
-            <li
-              key={type.id}
-              className="flex items-center gap-2 rounded-lg border border-border bg-bg p-2"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="truncate text-sm text-fg">{type.name}</span>
-                  {type.is_default && (
-                    <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold text-on-accent">
-                      Default
-                    </span>
-                  )}
-                </div>
-                <p className="numerals mt-0.5 text-xs text-muted">
-                  W {type.winner_pts}
-                  {type.loser_pts !== null && ` · L ${type.loser_pts}`}
-                </p>
-              </div>
-
-              {!type.is_default && (
-                <Button
-                  variant="ghost"
-                  onClick={() => setDefault.mutate(type.id)}
-                  className="shrink-0 text-xs"
-                >
-                  Set default
-                </Button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => handleDelete(type)}
-                aria-label={`Delete ${type.name}`}
-                className="shrink-0 rounded px-1 text-xs text-muted hover:text-danger"
-              >
-                ✕
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-sm text-muted">No round types yet.</p>
-      )}
 
       <ConfirmDialog
         open={pendingDelete !== null}
@@ -180,8 +176,8 @@ function AddRoundTypeForm({ onAdd }: { onAdd: (input: AddInput) => boolean }) {
   }
 
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      <div className="col-span-2 sm:col-span-1">
+    <div className="grid grid-cols-2 gap-2">
+      <div className="col-span-2">
         <label htmlFor="rt-name" className="sr-only">
           Round type name
         </label>
@@ -191,7 +187,7 @@ function AddRoundTypeForm({ onAdd }: { onAdd: (input: AddInput) => boolean }) {
           onChange={(event) => setName(event.target.value)}
           placeholder="Name"
           maxLength={ROUND_TYPE_RULES.nameMaxLength}
-          className="w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-fg placeholder:text-muted"
+          className="field w-full"
         />
       </div>
 
@@ -207,7 +203,7 @@ function AddRoundTypeForm({ onAdd }: { onAdd: (input: AddInput) => boolean }) {
           value={winnerPts}
           onChange={(event) => setWinnerPts(event.target.value)}
           placeholder="Win pts"
-          className="numerals w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-fg placeholder:font-sans placeholder:text-muted"
+          className="field w-full"
         />
       </div>
 
@@ -223,14 +219,14 @@ function AddRoundTypeForm({ onAdd }: { onAdd: (input: AddInput) => boolean }) {
           value={loserPts}
           onChange={(event) => setLoserPts(event.target.value)}
           placeholder="Lose pts"
-          className="numerals w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-fg placeholder:font-sans placeholder:text-muted"
+          className="field w-full"
         />
       </div>
 
       <Button
         variant="primary"
         onClick={handleSubmit}
-        className="col-span-2 sm:col-span-1"
+        className="col-span-2"
       >
         Add type
       </Button>

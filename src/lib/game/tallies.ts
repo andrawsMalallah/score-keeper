@@ -19,20 +19,18 @@ export function normalizePair(teamA: string, teamB: string): NormalizedPair {
     : { low_team_id: teamB, high_team_id: teamA }
 }
 
-/** Which column pair a team's scores live in for a given tally row. */
-export type TallySide = 'low' | 'high'
-
-export function tallySideFor(pair: NormalizedPair, teamId: string): TallySide {
-  return teamId === pair.low_team_id ? 'low' : 'high'
-}
-
 export interface TallyScores {
   stars: number
   points: number
 }
 
-/** Read one team's stars/points out of a tally row, hiding the low/high columns. */
-export function readTally(tally: PairTally, teamId: string): TallyScores {
+/**
+ * Read one team's stars/points out of a tally row, hiding the low/high columns.
+ * null is a pair with no wins yet, which has no row.
+ */
+export function readTally(tally: PairTally | null, teamId: string): TallyScores {
+  if (!tally) return { stars: 0, points: 0 }
+
   return teamId === tally.low_team_id
     ? { stars: tally.low_stars, points: tally.low_points }
     : { stars: tally.high_stars, points: tally.high_points }
@@ -67,17 +65,16 @@ export function applyMatchWin(
 /**
  * The "+1 star" toast for a match win (§2.6), naming the team that earned it,
  * or null when the win only adds a point. `current` is the winner's tally
- * before the win; null means the pair has no tally yet.
+ * before the win.
  */
 export function starEarnedMessage(
   teamName: string,
-  current: TallyScores | null,
+  current: TallyScores,
   rollover: number,
 ): string | null {
-  const before = current ?? { stars: 0, points: 0 }
-  if (!applyMatchWin(before, rollover).rolledOver) return null
+  if (!applyMatchWin(current, rollover).rolledOver) return null
 
-  return `Points hit ${before.points + 1} → +1 star for ${teamName}!`
+  return `Points hit ${current.points + 1} → +1 star for ${teamName}!`
 }
 
 /** Medal for the top three places, falling back to the plain rank number. */

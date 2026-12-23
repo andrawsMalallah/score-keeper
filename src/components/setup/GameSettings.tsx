@@ -1,6 +1,6 @@
 'use client'
 
-import type { GameConfig } from '@/lib/game/config'
+import { DEFAULT_DOMINO_TARGET, type GameConfig } from '@/lib/game/config'
 import { DEFAULT_POINTS_ROLLOVER } from '@/lib/game/tallies'
 import {
   SETTINGS_BOUNDS,
@@ -19,17 +19,17 @@ export function GameSettings({ config }: { config: GameConfig }) {
   const updateSettings = useUpdateSettings()
 
   if (isPending) {
-    return <p className="text-sm text-muted">Loading settings…</p>
+    return <div className="skeleton h-28" />
   }
 
   // The settings row is created on first change, so fall back to the same
   // defaults the migration declares.
   const rolloverColumn = config.rolloverSetting
   const rollover = settings?.[rolloverColumn] ?? DEFAULT_POINTS_ROLLOVER
-  const target = settings?.domino_target ?? 151
+  const target = settings?.domino_target ?? DEFAULT_DOMINO_TARGET
 
   return (
-    <div className="space-y-5">
+    <div className="card divide-y divide-border">
       <Stepper
         label="Points rollover"
         value={rollover}

@@ -99,11 +99,10 @@ export function useGenerateCode() {
 }
 
 /**
- * The current account's code, if this is the device it was generated on —
- * null both while loading and when this device never generated it (e.g. it
- * joined via "Enter your code" instead, or a different device generated it).
- * There is no server-side way to distinguish those two null cases, since
- * Supabase never stores the plaintext code anywhere retrievable.
+ * The current account's code as this device remembers it, having generated it
+ * or signed in with it. null both while loading and when nothing is
+ * remembered; Supabase never stores the plaintext code, so it cannot be
+ * fetched from anywhere else.
  */
 export function useRememberedCode() {
   return useQuery({

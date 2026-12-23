@@ -4,7 +4,7 @@ import { GAME_CONFIGS } from './config'
 import {
   canDeclareWinner,
   isAllowedRoundScore,
-  justReachedTarget,
+  shouldAnnounceTarget,
   leaderTotal,
   leadingSlot,
   margin,
@@ -186,15 +186,29 @@ describe('targetPercent and pointsNeeded', () => {
   })
 })
 
-describe('justReachedTarget', () => {
-  it('is true only when a match goes from short of the target to reaching it', () => {
-    expect(justReachedTarget(false, true)).toBe(true)
-    expect(justReachedTarget(true, true)).toBe(false)
-    expect(justReachedTarget(true, false)).toBe(false)
+describe('shouldAnnounceTarget', () => {
+  const short = { reached: false, totals: { team1: 100, team2: 0 } }
+  const over = { reached: true, totals: { team1: 160, team2: 0 } }
+
+  it('announces when a match goes from short of the target to reaching it', () => {
+    expect(shouldAnnounceTarget(short, over)).toBe(true)
+  })
+
+  it('announces again when a score changes and the target is still reached', () => {
+    const edited = { reached: true, totals: { team1: 170, team2: 0 } }
+    expect(shouldAnnounceTarget(over, edited)).toBe(true)
+  })
+
+  it('stays quiet when the same scores arrive again', () => {
+    expect(shouldAnnounceTarget(over, { ...over, totals: { ...over.totals } })).toBe(false)
+  })
+
+  it('stays quiet when a change leaves the match short of the target', () => {
+    expect(shouldAnnounceTarget(over, short)).toBe(false)
   })
 
   it('stays quiet when the rounds have only just loaded', () => {
     // Reopening a match that was already over the target is not news.
-    expect(justReachedTarget(undefined, true)).toBe(false)
+    expect(shouldAnnounceTarget(undefined, over)).toBe(false)
   })
 })

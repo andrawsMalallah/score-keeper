@@ -2,11 +2,10 @@
 
 import { useRouter } from 'next/navigation'
 import type { GameType } from '@/lib/supabase/types'
-import type { GameConfig } from '@/lib/game/config'
+import { DEFAULT_DOMINO_TARGET, getGameConfig } from '@/lib/game/config'
 import { useActiveMatch, useStartMatch } from '@/hooks/useMatch'
 import { useSettings } from '@/hooks/useSettings'
 import { useUiStore } from '@/stores/ui'
-import { toast } from '@/stores/toasts'
 import { Button } from '@/components/ui/Button'
 
 /**
@@ -14,13 +13,8 @@ import { Button } from '@/components/ui/Button'
  * already running — `matches_one_active` allows only one live match per game,
  * so starting another would fail at the database.
  */
-export function StartMatch({
-  game,
-  config,
-}: {
-  game: GameType
-  config: GameConfig
-}) {
+export function StartMatch({ game }: { game: GameType }) {
+  const config = getGameConfig(game)
   const router = useRouter()
   const slots = useUiStore((state) => state.slots[game])
   const startMatch = useStartMatch(game)
@@ -31,7 +25,7 @@ export function StartMatch({
     return (
       <Button
         variant="primary"
-        className="w-full"
+        className="min-h-14 w-full text-lg"
         onClick={() => router.push(`/${game}/play`)}
       >
         Resume match
@@ -43,22 +37,15 @@ export function StartMatch({
   const ready = team1Id !== null && team2Id !== null
 
   function handleStart() {
-    if (!team1Id || !team2Id) {
-      toast.error('Pick a team for both slots first.')
-      return
-    }
-    // The schema also rejects this, but a toast explains it better than a
-    // constraint violation would.
-    if (team1Id === team2Id) {
-      toast.error('Pick two different teams.')
-      return
-    }
+    if (!team1Id || !team2Id) return
 
     startMatch.mutate(
       {
         team1Id,
         team2Id,
-        targetPoints: config.usesTarget ? (settings?.domino_target ?? 151) : null,
+        targetPoints: config.usesTarget
+          ? (settings?.domino_target ?? DEFAULT_DOMINO_TARGET)
+          : null,
       },
       { onSuccess: () => router.push(`/${game}/play`) },
     )
@@ -67,11 +54,11 @@ export function StartMatch({
   return (
     <Button
       variant="primary"
-      className="w-full"
+      className="min-h-14 w-full text-lg"
       onClick={handleStart}
       disabled={!ready || startMatch.isPending}
     >
-      {ready ? 'Start game' : 'Pick two teams to start'}
+      {ready ? 'Start match' : 'Pick two teams'}
     </Button>
   )
 }

@@ -124,16 +124,27 @@ export function canDeclareWinner(
   return Math.max(totals.team1, totals.team2) >= target
 }
 
+/** Where a match stands against its target at one moment. */
+export interface TargetState {
+  reached: boolean
+  totals: Totals
+}
+
 /**
- * Whether a match has just crossed its target. `undefined` means the rounds are
- * not loaded yet, so a match that is already over the target when it is opened
- * does not count as crossing it.
+ * Whether to raise the "target reached" notice: the match has just got there, or
+ * a score changed and it is still there. `previous` is undefined until the
+ * rounds have loaded, so reopening a finished-looking match is not news.
  */
-export function justReachedTarget(
-  previous: boolean | undefined,
-  current: boolean | undefined,
+export function shouldAnnounceTarget(
+  previous: TargetState | undefined,
+  current: TargetState,
 ): boolean {
-  return previous === false && current === true
+  if (!previous || !current.reached) return false
+  return (
+    !previous.reached ||
+    previous.totals.team1 !== current.totals.team1 ||
+    previous.totals.team2 !== current.totals.team2
+  )
 }
 
 /**

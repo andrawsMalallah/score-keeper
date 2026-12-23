@@ -4,8 +4,8 @@
   "description": "Keep score for cards and domino matches between two teams.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#10141a",
-  "theme_color": "#10141a",
+  "background_color": "#0e1116",
+  "theme_color": "#0e1116",
   "icons": [
     {
       "src": "/icon-192.png",

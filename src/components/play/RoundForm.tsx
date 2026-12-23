@@ -1,41 +1,42 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import type { GameConfig } from '@/lib/game/config'
 import { scoreCardsRound, scoreDominoRound, type Slot } from '@/lib/game/scoring'
 import { defaultRoundTypeId } from '@/lib/game/roundTypes'
+import { pressPadKey, type Digit, type PadKey } from '@/lib/numberPad'
+import { formatScore } from '@/lib/format'
 import { useRoundTypes, type RoundType } from '@/hooks/useRoundTypes'
 import { useAddRound } from '@/hooks/useRounds'
 import type { Match } from '@/hooks/useMatch'
 import { toast } from '@/stores/toasts'
 import { vibrate } from '@/lib/haptics'
+import { TEAM_STYLES } from '@/lib/teamStyles'
 import { Button } from '@/components/ui/Button'
+import { Icon } from '@/components/ui/Icon'
+import { NumberPad } from './NumberPad'
 
 interface RoundFormProps {
   match: Match
   config: GameConfig
   team1Name: string
   team2Name: string
-  canDeclare: boolean
-  /** Which team is currently ahead, so the button can take its color; null before
-   *  any rounds are scored or while the totals are tied. */
-  leader: Slot | null
-  onDeclareWinner: () => void
+  /** Called once the round is on the sheet. */
+  onSaved: () => void
 }
 
 /**
  * Entry for one round, shared by both games. What differs is config-driven:
  * cards shows round-type pills and requires at least 2 loser points, domino
- * shows neither and allows 0.
+ * shows neither and allows 0. It lives inside a modal, so closing the modal
+ * is what resets it for the next round.
  */
 export function RoundForm({
   match,
   config,
   team1Name,
   team2Name,
-  canDeclare,
-  leader,
-  onDeclareWinner,
+  onSaved,
 }: RoundFormProps) {
   const addRound = useAddRound()
   const { data: roundTypes } = useRoundTypes()
@@ -44,8 +45,7 @@ export function RoundForm({
   const [roundTypeId, setRoundTypeId] = useState<string | null>(null)
   const [loserPoints, setLoserPoints] = useState('')
   const [note, setNote] = useState('')
-
-  const pointsInputRef = useRef<HTMLInputElement>(null)
+  const [noteOpen, setNoteOpen] = useState(false)
 
   const selectedType: RoundType | undefined = config.usesRoundTypes
     ? roundTypes?.find(
@@ -53,15 +53,27 @@ export function RoundForm({
       )
     : undefined
 
-  // A round type carrying fixed loser points locks the input and fills it in.
+  // A round type carrying fixed loser points locks the pad and fills them in.
   const lockedLoserPoints = selectedType?.loser_pts ?? null
+  const shownPoints = lockedLoserPoints?.toString() ?? loserPoints
 
-  function selectWinner(slot: Slot) {
-    setWinner(slot)
-    vibrate('selection')
-    // Picking a winner focuses the points input (§2.4) so scoring a round is
-    // two taps and a number without reaching for the field.
-    if (lockedLoserPoints === null) pointsInputRef.current?.focus()
+  const loser = winner === null ? null : winner === 'team1' ? 'team2' : 'team1'
+  const loserName = loser === 'team1' ? team1Name : team2Name
+
+  function handlePadKey(key: PadKey) {
+    setLoserPoints((current) => pressPadKey(current, key))
+  }
+
+  /** A physical keyboard types into the pad too. */
+  function handleKeyDown(event: React.KeyboardEvent) {
+    const target = event.target as HTMLElement
+    if (target.tagName === 'INPUT') {
+      if (event.key === 'Enter') handleSubmit()
+      return
+    }
+    if (lockedLoserPoints !== null) return
+    if (/^\d$/.test(event.key)) handlePadKey(event.key as Digit)
+    if (event.key === 'Backspace') handlePadKey('back')
   }
 
   function handleSubmit() {
@@ -75,8 +87,7 @@ export function RoundForm({
       return
     }
 
-    const points = lockedLoserPoints ?? Number(loserPoints)
-    if (loserPoints.trim() === '' && lockedLoserPoints === null) {
+    if (shownPoints === '') {
       toast.error(
         config.minLoserPoints > 0
           ? `Enter the loser's hand points (${config.minLoserPoints} or more).`
@@ -84,10 +95,9 @@ export function RoundForm({
       )
       return
     }
-    if (!Number.isInteger(points) || points < config.minLoserPoints) {
-      toast.error(
-        `Loser's points must be ${config.minLoserPoints} or more.`,
-      )
+    const points = Number(shownPoints)
+    if (points < config.minLoserPoints) {
+      toast.error(`Loser's points must be ${config.minLoserPoints} or more.`)
       return
     }
 
@@ -108,42 +118,33 @@ export function RoundForm({
     })
 
     vibrate('roundAdded')
-
-    // Reset for the next round, snapping the type back to the default (§2.3).
-    setWinner(null)
-    setLoserPoints('')
-    setNote('')
-    setRoundTypeId(null)
+    onSaved()
   }
 
   return (
-    <div className="space-y-4 rounded-xl border border-border bg-surface p-4">
+    <div className="flex flex-col gap-3 short:gap-2" onKeyDown={handleKeyDown}>
       <fieldset>
-        <legend className="text-xs font-semibold tracking-wide text-muted uppercase">
-          Round winner
-        </legend>
-        <div className="mt-2 grid grid-cols-2 gap-2">
+        <legend className="mb-2 font-semibold text-muted">Who won the round?</legend>
+        <div className="grid grid-cols-2 gap-2.5">
           <WinnerButton
             name={team1Name}
             selected={winner === 'team1'}
             team="team1"
-            onClick={() => selectWinner('team1')}
+            onClick={() => setWinner('team1')}
           />
           <WinnerButton
             name={team2Name}
             selected={winner === 'team2'}
             team="team2"
-            onClick={() => selectWinner('team2')}
+            onClick={() => setWinner('team2')}
           />
         </div>
       </fieldset>
 
       {config.usesRoundTypes && roundTypes && roundTypes.length > 0 && (
-        <fieldset>
-          <legend className="text-xs font-semibold tracking-wide text-muted uppercase">
-            Round type
-          </legend>
-          <div className="mt-2 flex flex-wrap gap-2">
+        <fieldset className="min-w-0">
+          <legend className="sr-only">Round type</legend>
+          <div className="flex flex-wrap gap-2">
             {roundTypes.map((type) => {
               const isSelected = selectedType?.id === type.id
               return (
@@ -155,16 +156,13 @@ export function RoundForm({
                     vibrate('selection')
                   }}
                   aria-pressed={isSelected}
-                  className={
+                  className={`pressable min-h-11 rounded-full border px-4 ${
                     isSelected
-                      ? 'rounded-full bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent'
-                      : 'rounded-full border border-border px-3 py-1.5 text-xs text-muted hover:text-fg'
-                  }
+                      ? 'border-accent bg-accent font-bold text-on-accent'
+                      : 'border-border font-medium text-fg'
+                  }`}
                 >
-                  {type.name}
-                  <span className="numerals ml-1.5 opacity-70">
-                    {type.winner_pts}
-                  </span>
+                  {type.name} {formatScore(type.winner_pts)}
                 </button>
               )
             })}
@@ -172,60 +170,55 @@ export function RoundForm({
         </fieldset>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div>
-          <label htmlFor="loser-points" className="text-sm text-fg">
-            Loser&rsquo;s hand points
-          </label>
-          <input
-            id="loser-points"
-            ref={pointsInputRef}
-            type="number"
-            inputMode="numeric"
-            min={config.minLoserPoints}
-            value={lockedLoserPoints ?? loserPoints}
-            disabled={lockedLoserPoints !== null}
-            onChange={(event) => setLoserPoints(event.target.value)}
-            onKeyDown={(event) => event.key === 'Enter' && handleSubmit()}
-            className="numerals mt-1 w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-fg disabled:opacity-60"
-          />
+      <div
+        className={`flex min-h-16 items-center justify-between gap-3 rounded-2xl border-2 px-4 ${
+          loser === null ? 'border-border' : TEAM_STYLES[loser].border
+        }`}
+      >
+        <span className="min-w-0 font-semibold text-fg">
+          {loser === null ? "Loser's hand points" : `${loserName}'s hand points`}
           {lockedLoserPoints !== null && (
-            <p className="mt-1 text-xs text-muted">
-              Fixed by the {selectedType?.name} round type.
-            </p>
+            <span className="block text-sm font-medium text-muted">
+              Fixed by {selectedType?.name}
+            </span>
           )}
-        </div>
+        </span>
+        <output aria-live="polite" className="numerals text-5xl font-extrabold text-fg">
+          {shownPoints || '–'}
+        </output>
+      </div>
 
+      <NumberPad disabled={lockedLoserPoints !== null} onPress={handlePadKey} />
+
+      {noteOpen ? (
         <div>
-          <label htmlFor="round-note" className="text-sm text-fg">
-            Note <span className="text-muted">(optional)</span>
+          <label htmlFor="round-note" className="sr-only">
+            Note
           </label>
           <input
             id="round-note"
+            autoFocus
             value={note}
             onChange={(event) => setNote(event.target.value)}
-            onKeyDown={(event) => event.key === 'Enter' && handleSubmit()}
+            placeholder="Note"
             maxLength={200}
-            className="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-fg"
+            className="field w-full"
           />
         </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-2">
-        <Button variant="primary" onClick={handleSubmit}>
-          Add round
-        </Button>
-        <Button
-          // Gray/neutral until a team is actually ahead (no rounds yet, or
-          // tied), then takes the leading team's color — a glance at the
-          // button should say who's winning without reading the score strip.
-          variant={leader ?? 'secondary'}
-          disabled={!canDeclare}
-          onClick={onDeclareWinner}
+      ) : (
+        <button
+          type="button"
+          onClick={() => setNoteOpen(true)}
+          className="flex min-h-11 items-center justify-center gap-2 font-semibold text-muted"
         >
-          Declare a Winner
-        </Button>
-      </div>
+          <Icon name="note" />
+          Add a note
+        </button>
+      )}
+
+      <Button variant="primary" className="min-h-14 text-lg" onClick={handleSubmit}>
+        Save round
+      </Button>
     </div>
   )
 }
@@ -238,26 +231,25 @@ function WinnerButton({
 }: {
   name: string
   selected: boolean
-  team: 'team1' | 'team2'
+  team: Slot
   onClick: () => void
 }) {
-  const selectedStyle =
-    team === 'team1'
-      ? 'border-team1 bg-team1 text-on-team1'
-      : 'border-team2 bg-team2 text-on-team2'
-
   return (
     <button
       type="button"
-      onClick={onClick}
+      onClick={() => {
+        vibrate('selection')
+        onClick()
+      }}
       aria-pressed={selected}
-      className={`truncate rounded-lg border px-3 py-3 text-sm font-semibold transition-colors ${
+      className={`pressable flex min-h-15 min-w-0 items-center justify-center gap-2 rounded-2xl border-2 px-3 text-lg font-bold ${
         selected
-          ? selectedStyle
-          : 'border-border bg-bg text-fg hover:border-muted'
+          ? `${TEAM_STYLES[team].border} ${TEAM_STYLES[team].solid}`
+          : 'border-border text-fg'
       }`}
     >
-      {name}
+      {selected && <Icon name="check" />}
+      <span className="truncate">{name}</span>
     </button>
   )
 }

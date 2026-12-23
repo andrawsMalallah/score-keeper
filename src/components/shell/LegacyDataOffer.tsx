@@ -31,8 +31,7 @@ function clearLegacyKeys() {
  * upload — the browser IS the backup file here, so parseLegacyBackup reads
  * straight off localStorage instead of a File.
  *
- * Mounted once from the setup screen (not the play screen) so it never
- * interrupts a live match.
+ * Mounted from the home screen (not a match) so it never interrupts live play.
  */
 export function LegacyDataOffer() {
   const importBackup = useImportBackup()

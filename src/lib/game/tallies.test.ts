@@ -8,7 +8,6 @@ import {
   rankBadge,
   readTally,
   starEarnedMessage,
-  tallySideFor,
 } from './tallies'
 
 // Ordered so that ALPHA < BRAVO < CHARLIE as strings, matching the
@@ -47,17 +46,15 @@ describe('normalizePair', () => {
   })
 })
 
-describe('tallySideFor and readTally', () => {
-  it('maps each team to its column side', () => {
-    const pair = normalizePair(BRAVO, ALPHA)
-    expect(tallySideFor(pair, ALPHA)).toBe('low')
-    expect(tallySideFor(pair, BRAVO)).toBe('high')
-  })
-
+describe('readTally', () => {
   it('reads each team out of the right columns', () => {
     const row = tally({ low_stars: 2, low_points: 3, high_stars: 1, high_points: 7 })
     expect(readTally(row, ALPHA)).toEqual({ stars: 2, points: 3 })
     expect(readTally(row, BRAVO)).toEqual({ stars: 1, points: 7 })
+  })
+
+  it('counts a pair with no tally yet as zero', () => {
+    expect(readTally(null, ALPHA)).toEqual({ stars: 0, points: 0 })
   })
 })
 
@@ -125,7 +122,4 @@ describe('starEarnedMessage', () => {
     expect(starEarnedMessage('Alpha', { stars: 2, points: 8 }, 10)).toBeNull()
   })
 
-  it('counts a pair with no tally yet as starting from zero', () => {
-    expect(starEarnedMessage('Alpha', null, 2)).toBeNull()
-  })
 })
