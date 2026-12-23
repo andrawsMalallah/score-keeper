@@ -1,17 +1,13 @@
 'use client'
 
-import { useState } from 'react'
 import type { GameType } from '@/lib/supabase/types'
 import { rankBadge } from '@/lib/game/tallies'
 import { useLeaderboard } from '@/hooks/useLeaderboard'
-import { Button } from '@/components/ui/Button'
+import { LoadMoreButton } from '@/components/ui/LoadMoreButton'
 
-const PREVIEW_COUNT = 3
-
-/** Standings for a game (§2.7): collapsed to the top three teams until expanded. */
+/** Standings for a game (§2.7): the top three teams, then more on request. */
 export function Leaderboard({ game }: { game: GameType }) {
-  const { data: rows, isPending } = useLeaderboard(game)
-  const [showAll, setShowAll] = useState(false)
+  const { rows, isPending, hasMore, isLoadingMore, loadMore } = useLeaderboard(game)
 
   if (isPending) {
     return <p className="text-sm text-muted">Loading leaderboard…</p>
@@ -25,12 +21,10 @@ export function Leaderboard({ game }: { game: GameType }) {
     )
   }
 
-  const visible = showAll ? rows : rows.slice(0, PREVIEW_COUNT)
-
   return (
     <div className="space-y-3">
       <ul className="space-y-2">
-        {visible.map((row, index) => (
+        {rows.map((row, index) => (
           <li
             key={row.id}
             className="flex items-center gap-3 rounded-lg border border-border bg-bg px-3 py-2"
@@ -54,11 +48,7 @@ export function Leaderboard({ game }: { game: GameType }) {
         ))}
       </ul>
 
-      {rows.length > PREVIEW_COUNT && (
-        <Button variant="ghost" onClick={() => setShowAll((value) => !value)}>
-          {showAll ? `Show Top ${PREVIEW_COUNT}` : 'Show All'}
-        </Button>
-      )}
+      {hasMore && <LoadMoreButton isLoading={isLoadingMore} onClick={loadMore} />}
     </div>
   )
 }

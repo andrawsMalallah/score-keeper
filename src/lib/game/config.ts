@@ -14,10 +14,15 @@ export interface GameConfig {
   winnerIs: 'lower' | 'higher'
   /** Floor for the loser's hand points. Cards requires at least 2; domino allows 0. */
   minLoserPoints: number
+  /** Floor for either score when editing a round; null where negatives are legal
+   *  (a cards winner takes points off their total). */
+  minRoundScore: number | null
   /** Cards scores rounds from named presets; domino has none. */
   usesRoundTypes: boolean
   /** Domino blocks declaring a winner until a team reaches the target. */
   usesTarget: boolean
+  /** The settings column holding this game's Points-to-Star rollover. */
+  rolloverSetting: 'cards_points_rollover' | 'domino_points_rollover'
   /** Human label for the game, used in tabs and the title badge. */
   label: string
   /** Glyph shown in the title badge while a match of this game is running. */
@@ -28,16 +33,20 @@ export const GAME_CONFIGS: Record<GameType, GameConfig> = {
   cards: {
     winnerIs: 'lower',
     minLoserPoints: 2,
+    minRoundScore: null,
     usesRoundTypes: true,
     usesTarget: false,
+    rolloverSetting: 'cards_points_rollover',
     label: 'Cards',
     badgeGlyph: '♠',
   },
   domino: {
     winnerIs: 'higher',
     minLoserPoints: 0,
+    minRoundScore: 0,
     usesRoundTypes: false,
     usesTarget: true,
+    rolloverSetting: 'domino_points_rollover',
     label: 'Domino',
     badgeGlyph: '🁺',
   },

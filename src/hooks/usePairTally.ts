@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/client'
 import type { Database, GameType } from '@/lib/supabase/types'
 import { normalizePair } from '@/lib/game/tallies'
 import { toast } from '@/stores/toasts'
+import { usePagedRows } from './usePagedRows'
 
 export type PairTally = Database['public']['Tables']['pair_tallies']['Row']
 
@@ -18,23 +19,26 @@ export const allPairTalliesKey = (game: GameType) =>
   ['pair-tallies', game] as const
 
 /**
- * Every pair_tallies row for a game, so standings between two teams can be
+ * A game's pair standings, highest combined score first, so they can be
  * checked from the setup screen without starting a match (§2.6 only ever
- * showed this scoped to the active match's pair via usePairTally).
+ * showed this scoped to the active match's pair via usePairTally). Pairs that
+ * were reset to zero are filtered out by the query, so a page is never short.
  */
 export function useAllPairTallies(game: GameType) {
-  return useQuery({
-    queryKey: allPairTalliesKey(game),
-    queryFn: async (): Promise<PairTally[]> => {
-      const supabase = createClient()
-      const { data, error } = await supabase
-        .from('pair_tallies')
-        .select('*')
-        .eq('game', game)
+  return usePagedRows(allPairTalliesKey(game), async (from, to): Promise<PairTally[]> => {
+    const supabase = createClient()
+    const { data, error } = await supabase
+      .from('pair_tallies')
+      .select('*')
+      .eq('game', game)
+      .or('total_stars.gt.0,total_points.gt.0')
+      .order('total_stars', { ascending: false })
+      .order('total_points', { ascending: false })
+      .order('id')
+      .range(from, to)
 
-      if (error) throw error
-      return data
-    },
+    if (error) throw error
+    return data
   })
 }
 

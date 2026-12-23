@@ -145,6 +145,11 @@ export function useAbandonMatch(game: GameType) {
       queryClient.setQueryData(activeMatchKey(game), context?.previous)
       toast.error(`Could not end the match. ${error.message}`)
     },
+
+    // The match's rounds are deleted with it, and the leaderboard counts them.
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['leaderboard', game] })
+    },
   })
 }
 

@@ -199,6 +199,9 @@ export interface Database {
           low_points: number
           high_stars: number
           high_points: number
+          /** Computed by the database from the columns above; never written. */
+          total_stars: number
+          total_points: number
         }
         Insert: {
           id?: string

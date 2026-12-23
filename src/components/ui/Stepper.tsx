@@ -1,5 +1,7 @@
 'use client'
 
+import { useState } from 'react'
+import { parseWholeNumber } from '@/lib/wholeNumber'
 import { Button } from './Button'
 
 interface StepperProps {
@@ -32,6 +34,19 @@ export function Stepper({
 
   const inputId = `stepper-${label.toLowerCase().replace(/\s+/g, '-')}`
 
+  // What is being typed, or null when the field just shows the saved value.
+  // Held back until the field is left so a half-typed number is never clamped
+  // or saved ("1" on the way to "15").
+  const [draft, setDraft] = useState<string | null>(null)
+
+  function commitDraft() {
+    if (draft === null) return
+    setDraft(null)
+    const typed = parseWholeNumber(draft)
+    // A cleared or invalid field falls back to the saved value.
+    if (typed !== null && clamp(typed) !== value) onChange(clamp(typed))
+  }
+
   return (
     <div className="flex items-center justify-between gap-4">
       <div>
@@ -55,14 +70,14 @@ export function Stepper({
           id={inputId}
           type="number"
           inputMode="numeric"
-          value={value}
+          value={draft ?? value}
           min={min}
           max={max}
-          onChange={(event) => {
-            const next = Number(event.target.value)
-            // Ignore a half-typed or cleared field rather than snapping the
-            // value to the minimum while the user is still typing.
-            if (!Number.isNaN(next)) onChange(clamp(next))
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={commitDraft}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') commitDraft()
+            if (event.key === 'Escape') setDraft(null)
           }}
           className="numerals w-20 rounded-lg border border-border bg-bg px-3 py-2 text-center text-sm text-fg"
         />

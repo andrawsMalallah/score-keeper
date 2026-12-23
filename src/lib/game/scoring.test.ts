@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { GAME_CONFIGS } from './config'
 import {
   canDeclareWinner,
+  isAllowedRoundScore,
+  justReachedTarget,
   leaderTotal,
   leadingSlot,
   margin,
@@ -149,6 +151,21 @@ describe('momentumPercent', () => {
   })
 })
 
+describe('isAllowedRoundScore', () => {
+  it('rejects a negative score on either side in domino', () => {
+    expect(isAllowedRoundScore(round(-5, 0), domino)).toBe(false)
+    expect(isAllowedRoundScore(round(30, -1), domino)).toBe(false)
+  })
+
+  it('accepts zero and positive scores in domino', () => {
+    expect(isAllowedRoundScore(round(30, 0), domino)).toBe(true)
+  })
+
+  it('accepts the negative winner score a cards round carries', () => {
+    expect(isAllowedRoundScore(round(-25, 40), cards)).toBe(true)
+  })
+})
+
 describe('targetPercent and pointsNeeded', () => {
   it('tracks the highest total toward the target', () => {
     expect(targetPercent({ team1: 75, team2: 30 }, 150)).toBe(50)
@@ -166,5 +183,18 @@ describe('targetPercent and pointsNeeded', () => {
     expect(pointsNeeded(120, 151)).toBe(31)
     expect(pointsNeeded(151, 151)).toBe(0)
     expect(pointsNeeded(200, 151)).toBe(0)
+  })
+})
+
+describe('justReachedTarget', () => {
+  it('is true only when a match goes from short of the target to reaching it', () => {
+    expect(justReachedTarget(false, true)).toBe(true)
+    expect(justReachedTarget(true, true)).toBe(false)
+    expect(justReachedTarget(true, false)).toBe(false)
+  })
+
+  it('stays quiet when the rounds have only just loaded', () => {
+    // Reopening a match that was already over the target is not news.
+    expect(justReachedTarget(undefined, true)).toBe(false)
   })
 })

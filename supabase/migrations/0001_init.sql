@@ -125,9 +125,14 @@ create table pair_tallies (
   low_points   int not null default 0 check (low_points >= 0),
   high_stars   int not null default 0 check (high_stars >= 0),
   high_points  int not null default 0 check (high_points >= 0),
+  -- The pair's combined score. PostgREST can only sort by real columns, and
+  -- the setup screen pages through pairs from the highest score down.
+  total_stars  int generated always as (low_stars + high_stars) stored,
+  total_points int generated always as (low_points + high_points) stored,
   check (low_team_id < high_team_id),
   unique (user_id, game, low_team_id, high_team_id)
 );
+create index pair_tallies_ranking on pair_tallies (user_id, game, total_stars desc, total_points desc);
 
 -- ── RLS ──────────────────────────────────────────────────────────────────
 alter table settings     enable row level security;

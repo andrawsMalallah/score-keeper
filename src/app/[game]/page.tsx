@@ -49,7 +49,7 @@ export default async function GameSetupPage({
       </SetupSection>
 
       <SetupSection title="Settings">
-        <GameSettings game={game} config={config} />
+        <GameSettings config={config} />
       </SetupSection>
 
       {/* Only cards scores rounds from named presets, so only cards gets this. */}

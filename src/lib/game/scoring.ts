@@ -80,6 +80,16 @@ export function scoreDominoRound(winner: Slot, loserPoints: number): Totals {
     : { team1: 0, team2: loserPoints }
 }
 
+/** Whether hand-edited scores respect the game's floor. Round entry cannot go
+ *  below it by construction, but an inline edit types both values freely. */
+export function isAllowedRoundScore(
+  round: ScorableRound,
+  config: GameConfig,
+): boolean {
+  if (config.minRoundScore === null) return true
+  return Math.min(round.t1_points, round.t2_points) >= config.minRoundScore
+}
+
 /**
  * Recompute a round's winner after an inline edit.
  *
@@ -112,6 +122,18 @@ export function canDeclareWinner(
   if (target == null) return false
   const totals = sumTotals(rounds)
   return Math.max(totals.team1, totals.team2) >= target
+}
+
+/**
+ * Whether a match has just crossed its target. `undefined` means the rounds are
+ * not loaded yet, so a match that is already over the target when it is opened
+ * does not count as crossing it.
+ */
+export function justReachedTarget(
+  previous: boolean | undefined,
+  current: boolean | undefined,
+): boolean {
+  return previous === false && current === true
 }
 
 /**

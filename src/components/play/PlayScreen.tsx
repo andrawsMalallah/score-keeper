@@ -12,13 +12,21 @@ import {
   sumTotals,
 } from '@/lib/game/scoring'
 import {
+  DEFAULT_POINTS_ROLLOVER,
+  readTally,
+  starEarnedMessage,
+} from '@/lib/game/tallies'
+import {
   useAbandonMatch,
   useActiveMatch,
   useDeclareWinner,
   useRealtimeMatch,
   useStartMatch,
 } from '@/hooks/useMatch'
+import { usePairTally } from '@/hooks/usePairTally'
 import { useRounds } from '@/hooks/useRounds'
+import { useSettings } from '@/hooks/useSettings'
+import { useTargetReachedToast } from '@/hooks/useTargetReachedToast'
 import { useTeams } from '@/hooks/useTeams'
 import { toast } from '@/stores/toasts'
 import { vibrate } from '@/lib/haptics'
@@ -37,6 +45,8 @@ export function PlayScreen({ game }: { game: GameType }) {
   const { data: match, isPending: matchPending } = useActiveMatch(game)
   const { data: rounds } = useRounds(match?.id)
   const { data: teams } = useTeams(game)
+  const { data: tally } = usePairTally(game, match?.team1_id, match?.team2_id)
+  const { data: settings } = useSettings()
   useRealtimeMatch(game, match?.id)
   const abandonMatch = useAbandonMatch(game)
   const declareWinner = useDeclareWinner(game)
@@ -65,7 +75,9 @@ export function PlayScreen({ game }: { game: GameType }) {
         team2Id: finished.team2Id,
         targetPoints: finished.targetPoints,
       },
-      { onSuccess: () => setVictory(null) },
+      // Settled, not only success: the dialog is already closed, so a failed
+      // start has to fall through to the setup redirect, not a blank screen.
+      { onSettled: () => setVictory(null) },
     )
   }
 
@@ -87,8 +99,13 @@ export function PlayScreen({ game }: { game: GameType }) {
         ? team2Name
         : null
 
+  useTargetReachedToast(
+    config.usesTarget && match && rounds ? canDeclare : undefined,
+    handleDeclareWinnerRequest,
+  )
+
   function handleDeclareWinnerRequest() {
-    if (!match) return
+    if (!match || !canDeclare) return
     if (declareLeader === null) {
       toast.error('Scores are tied — cannot declare a winner yet.')
       return
@@ -103,11 +120,25 @@ export function PlayScreen({ game }: { game: GameType }) {
     const winnerTeamId = leader === 'team1' ? match.team1_id : match.team2_id
     const winnerName = leader === 'team1' ? team1Name : team2Name
 
+    // Worked out before declaring: the database credits the tally as part of
+    // the declare, so afterwards the cached one may already include this win.
+    // An unloaded tally (undefined) is left unannounced rather than guessed.
+    const starMessage =
+      tally === undefined
+        ? null
+        : starEarnedMessage(
+            winnerName,
+            tally && readTally(tally, winnerTeamId),
+            settings?.[config.rolloverSetting] ?? DEFAULT_POINTS_ROLLOVER,
+          )
+
     declareWinner.mutate(
       { matchId: match.id, winnerTeamId },
       {
         onSuccess: () => {
           vibrate('victory')
+          // No buzz of its own: a second one would cut the victory buzz off.
+          if (starMessage) toast.success(starMessage)
           setVictory({
             winnerName,
             winnerTeam: leader,
@@ -194,7 +225,7 @@ export function PlayScreen({ game }: { game: GameType }) {
           <ConfirmDialog
             open={confirmEnd}
             title="End this game?"
-            body="The match is discarded without being saved to history. Tallies and the leaderboard are unaffected."
+            body="The match is discarded without being saved to history, and its rounds stop counting toward rounds won on the leaderboard. Stars and Points stay as they are."
             confirmLabel="End game"
             destructive
             onCancel={() => setConfirmEnd(false)}

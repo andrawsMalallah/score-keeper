@@ -86,6 +86,11 @@ export interface ParseResult {
   dropped: DroppedCounts
 }
 
+/** Mirrors the target check constraints in 0001_init.sql. */
+function isValidTarget(value: number): boolean {
+  return Number.isInteger(value) && value >= 1 && value <= 9999
+}
+
 function ref(game: 'cards' | 'domino', name: string): string {
   return `${game}:${name}`
 }
@@ -291,6 +296,8 @@ export function parseLegacyBackup(data: Record<string, string>): ParseResult {
     rounds: LegacyRound[]
     target?: number
   } | null>('cardGame_domino_activeGame', null)
+  const savedTarget = parseInt(data['cardGame_dominoTarget'] ?? '', 10)
+  const dominoTarget = isValidTarget(savedTarget) ? savedTarget : 151
   if (activeDomino?.t1Name && activeDomino?.t2Name) {
     addTeam('domino', activeDomino.t1Name)
     addTeam('domino', activeDomino.t2Name)
@@ -299,7 +306,11 @@ export function parseLegacyBackup(data: Record<string, string>): ParseResult {
       status: 'active',
       team1_ref: ref('domino', activeDomino.t1Name),
       team2_ref: ref('domino', activeDomino.t2Name),
-      target_points: null,
+      // A live domino match without a target can never be declared, so fall
+      // back to the saved default when the match's own value is unusable.
+      target_points: isValidTarget(Number(activeDomino.target))
+        ? Number(activeDomino.target)
+        : dominoTarget,
       winner_ref: null,
       finished_at: null,
       rounds: toImportRounds('domino', activeDomino.rounds ?? []),
@@ -318,12 +329,11 @@ export function parseLegacyBackup(data: Record<string, string>): ParseResult {
       (legacyRollover >= 2 ? String(legacyRollover) : '10'),
     10,
   )
-  const dominoTarget = parseInt(data['cardGame_dominoTarget'] ?? '151', 10)
 
   const settings: ImportSettings = {
     cards_points_rollover: Number.isFinite(cardsRollover) ? cardsRollover : 10,
     domino_points_rollover: Number.isFinite(dominoRollover) ? dominoRollover : 10,
-    domino_target: Number.isFinite(dominoTarget) ? dominoTarget : 151,
+    domino_target: dominoTarget,
   }
 
   // globalRoundsRegistry / domino_globalRoundsRegistry are lifetime

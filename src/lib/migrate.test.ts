@@ -195,6 +195,37 @@ describe('parseLegacyBackup', () => {
     expect(payload.matches[0].rounds[0].winner_pts).toBeNull()
   })
 
+  it('keeps the target on an in-progress domino match so it can still be won', () => {
+    const { payload } = parseLegacyBackup({
+      cardGame_dominoTarget: '200',
+      cardGame_domino_activeGame: JSON.stringify({
+        t1Name: 'Alpha',
+        t2Name: 'Bravo',
+        rounds: [],
+        target: 100,
+      }),
+    })
+
+    expect(payload.matches[0].target_points).toBe(100)
+  })
+
+  it.each([undefined, 0, 10000, 'abc'])(
+    'uses the saved default when the domino match target is %s',
+    (target) => {
+      const { payload } = parseLegacyBackup({
+        cardGame_dominoTarget: '200',
+        cardGame_domino_activeGame: JSON.stringify({
+          t1Name: 'Alpha',
+          t2Name: 'Bravo',
+          rounds: [],
+          target,
+        }),
+      })
+
+      expect(payload.matches[0].target_points).toBe(200)
+    },
+  )
+
   it('falls back to the legacy shared rollover for both games', () => {
     const { payload } = parseLegacyBackup({
       cardGame_subRollover: '5',

@@ -2,7 +2,12 @@
 
 import { useState } from 'react'
 import type { GameConfig } from '@/lib/game/config'
-import { leadingSlot, sumTotals, winnerFromRoundScores } from '@/lib/game/scoring'
+import {
+  isAllowedRoundScore,
+  leadingSlot,
+  sumTotals,
+  winnerFromRoundScores,
+} from '@/lib/game/scoring'
 import { useDeleteRound, useEditRound, type Round } from '@/hooks/useRounds'
 import type { Match } from '@/hooks/useMatch'
 import { toast } from '@/stores/toasts'
@@ -36,12 +41,16 @@ export function ScoreStrip({
   const leader = leadingSlot(totals, config)
 
   function handleEdit(round: Round, t1Points: number, t2Points: number) {
+    const edited = { t1_points: t1Points, t2_points: t2Points }
+
+    if (!isAllowedRoundScore(edited, config)) {
+      toast.error(`Scores cannot be below ${config.minRoundScore}.`)
+      return false
+    }
+
     // An edit can flip who won the round, and which value counts as the win
     // depends on the game — so the winner is recomputed, never assumed.
-    const slot = winnerFromRoundScores(
-      { t1_points: t1Points, t2_points: t2Points },
-      config,
-    )
+    const slot = winnerFromRoundScores(edited, config)
 
     if (slot === null) {
       toast.error('The two scores are equal. Change one to set a winner.')

@@ -1,4 +1,4 @@
-import type { LeaderboardRow, PairTally } from '@/lib/supabase/types'
+import type { PairTally } from '@/lib/supabase/types'
 
 /** Smallest rollover the UI and the database check constraint both allow. */
 export const MIN_POINTS_ROLLOVER = 2
@@ -65,20 +65,19 @@ export function applyMatchWin(
 }
 
 /**
- * Leaderboard ordering: stars desc, then points desc, then lifetime rounds won.
- *
- * Returns a new array; callers render straight from query results and must not
- * mutate the cache in place.
+ * The "+1 star" toast for a match win (§2.6), naming the team that earned it,
+ * or null when the win only adds a point. `current` is the winner's tally
+ * before the win; null means the pair has no tally yet.
  */
-export function sortLeaderboard(
-  rows: readonly LeaderboardRow[],
-): LeaderboardRow[] {
-  return [...rows].sort(
-    (a, b) =>
-      b.star_wins - a.star_wins ||
-      b.point_wins - a.point_wins ||
-      b.rounds_won - a.rounds_won,
-  )
+export function starEarnedMessage(
+  teamName: string,
+  current: TallyScores | null,
+  rollover: number,
+): string | null {
+  const before = current ?? { stars: 0, points: 0 }
+  if (!applyMatchWin(before, rollover).rolledOver) return null
+
+  return `Points hit ${before.points + 1} → +1 star for ${teamName}!`
 }
 
 /** Medal for the top three places, falling back to the plain rank number. */

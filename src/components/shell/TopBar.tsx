@@ -1,20 +1,19 @@
+'use client'
+
+import { usePathname } from 'next/navigation'
 import { GAME_CONFIGS } from '@/lib/game/config'
+import { isMatchRoute } from '@/lib/routes'
 import type { GameType } from '@/lib/supabase/types'
 import { GameTabs } from './GameTabs'
 import { MoreMenu } from './MoreMenu'
 import { ThemeToggle } from './ThemeToggle'
 
-interface TopBarProps {
-  activeGame: GameType
-  /**
-   * Tabs hide and the title badge appears while a match is running (§2.1), so
-   * the shell stops offering a game switch mid-score.
-   */
-  matchInProgress?: boolean
-}
-
-export function TopBar({ activeGame, matchInProgress = false }: TopBarProps) {
+export function TopBar({ activeGame }: { activeGame: GameType }) {
   const config = GAME_CONFIGS[activeGame]
+  // Tabs hide and the title badge appears while a match is running (§2.1), so
+  // the shell stops offering a game switch mid-score. Read from the pathname
+  // because the layout that renders this bar does not know the child route.
+  const matchInProgress = isMatchRoute(usePathname())
 
   return (
     <header className="border-b border-border">

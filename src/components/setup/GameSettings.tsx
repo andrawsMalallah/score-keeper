@@ -1,6 +1,5 @@
 'use client'
 
-import type { GameType } from '@/lib/supabase/types'
 import type { GameConfig } from '@/lib/game/config'
 import { DEFAULT_POINTS_ROLLOVER } from '@/lib/game/tallies'
 import {
@@ -15,13 +14,7 @@ import { Stepper } from '@/components/ui/Stepper'
  * than by branching on the game name — only domino has a target, so only domino
  * shows a target picker.
  */
-export function GameSettings({
-  game,
-  config,
-}: {
-  game: GameType
-  config: GameConfig
-}) {
+export function GameSettings({ config }: { config: GameConfig }) {
   const { data: settings, isPending } = useSettings()
   const updateSettings = useUpdateSettings()
 
@@ -31,8 +24,7 @@ export function GameSettings({
 
   // The settings row is created on first change, so fall back to the same
   // defaults the migration declares.
-  const rolloverColumn =
-    game === 'cards' ? 'cards_points_rollover' : 'domino_points_rollover'
+  const rolloverColumn = config.rolloverSetting
   const rollover = settings?.[rolloverColumn] ?? DEFAULT_POINTS_ROLLOVER
   const target = settings?.domino_target ?? 151
 

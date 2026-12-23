@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import type { LeaderboardRow, PairTally } from '@/lib/supabase/types'
+import type { PairTally } from '@/lib/supabase/types'
 import {
   applyMatchWin,
   DEFAULT_POINTS_ROLLOVER,
   normalizePair,
   rankBadge,
   readTally,
-  sortLeaderboard,
+  starEarnedMessage,
   tallySideFor,
 } from './tallies'
 
@@ -28,24 +28,9 @@ function tally(overrides: Partial<PairTally> = {}): PairTally {
     low_points: 0,
     high_stars: 0,
     high_points: 0,
+    total_stars: 0,
+    total_points: 0,
     ...overrides,
-  }
-}
-
-function leaderboardRow(
-  name: string,
-  star_wins: number,
-  point_wins: number,
-  rounds_won: number,
-): LeaderboardRow {
-  return {
-    id: `team-${name}`,
-    user_id: 'user-1',
-    game: 'cards',
-    name,
-    star_wins,
-    point_wins,
-    rounds_won,
   }
 }
 
@@ -121,34 +106,26 @@ describe('applyMatchWin', () => {
   })
 })
 
-describe('sortLeaderboard', () => {
-  it('orders by stars, then points, then rounds won', () => {
-    const rows = [
-      leaderboardRow('Charlie', 1, 5, 20),
-      leaderboardRow('Alpha', 3, 0, 1),
-      leaderboardRow('Delta', 1, 5, 40),
-      leaderboardRow('Bravo', 1, 9, 2),
-    ]
-    expect(sortLeaderboard(rows).map((row) => row.name)).toEqual([
-      'Alpha',
-      'Bravo',
-      'Delta',
-      'Charlie',
-    ])
-  })
-
-  it('does not mutate the array it was given', () => {
-    const rows = [leaderboardRow('Alpha', 0, 0, 0), leaderboardRow('Bravo', 5, 0, 0)]
-    const originalOrder = rows.map((row) => row.name)
-    sortLeaderboard(rows)
-    expect(rows.map((row) => row.name)).toEqual(originalOrder)
-  })
-})
-
 describe('rankBadge', () => {
   it('medals the top three and numbers the rest', () => {
     expect(rankBadge(0)).toBe('🥇')
     expect(rankBadge(2)).toBe('🥉')
     expect(rankBadge(3)).toBe('4')
+  })
+})
+
+describe('starEarnedMessage', () => {
+  it('names the team when the win pushes its points over the rollover', () => {
+    expect(starEarnedMessage('Alpha', { stars: 0, points: 9 }, 10)).toBe(
+      'Points hit 10 → +1 star for Alpha!',
+    )
+  })
+
+  it('says nothing when the win only adds a point', () => {
+    expect(starEarnedMessage('Alpha', { stars: 2, points: 8 }, 10)).toBeNull()
+  })
+
+  it('counts a pair with no tally yet as starting from zero', () => {
+    expect(starEarnedMessage('Alpha', null, 2)).toBeNull()
   })
 })
